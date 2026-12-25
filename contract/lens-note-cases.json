@@ -1,0 +1,15 @@
+{
+  "about": "What the camera wrote in a photo file, and the 35 mm-equivalent lens that follows. Read by ml/tests/test_lensnote.py and web/src/lib/lens-note.test.ts.",
+  "tolerance_mm": 0.6,
+  "cases": [
+    {"name": "phone, 0.5x camera, writes the 35 mm value itself", "fields": {"FocalLength": 2.22, "FocalLengthIn35mmFilm": 13, "Model": "iPhone 15"}, "lens_mm": 13},
+    {"name": "phone, main camera", "fields": {"FocalLength": 5.96, "FocalLengthIn35mmFilm": 26, "Model": "iPhone 15"}, "lens_mm": 26},
+    {"name": "Canon EOS 350D with a 10 mm lens: Canon sells it as 16 mm-equivalent", "fields": {"FocalLength": 10, "FocalPlaneXResolution": 3954.233, "FocalPlaneResolutionUnit": 2, "PixelXDimension": 3456, "PixelYDimension": 2304, "Model": "Canon EOS 350D DIGITAL"}, "lens_mm": 16.2},
+    {"name": "the same camera, photo made smaller afterwards", "fields": {"FocalLength": 10, "FocalPlaneXResolution": 3954.233, "FocalPlaneResolutionUnit": 2, "PixelXDimension": 1024, "PixelYDimension": 683, "Model": "Canon EOS 350D DIGITAL"}, "lens_mm": 16.2},
+    {"name": "Canon EOS 5D is full frame, so 24 mm stays 24 mm", "fields": {"FocalLength": 24, "Model": "Canon EOS 5D Mark II"}, "lens_mm": 24},
+    {"name": "Canon PowerShot A540 at its widest: 5.8 mm, sold as 35 mm-equivalent", "fields": {"FocalLength": 5.8, "FocalPlaneXResolution": 12515.56, "FocalPlaneResolutionUnit": 2, "PixelXDimension": 2816, "PixelYDimension": 2112, "Model": "Canon PowerShot A540"}, "lens_mm": 35},
+    {"name": "a small lens on an unknown sensor says nothing", "fields": {"FocalLength": 5.8, "Model": "Unknown"}, "lens_mm": null},
+    {"name": "zero means the camera did not know", "fields": {"FocalLength": 0, "FocalLengthIn35mmFilm": 0, "Model": "Canon EOS 5D"}, "lens_mm": null},
+    {"name": "no fields at all", "fields": {}, "lens_mm": null}
+  ]
+}
