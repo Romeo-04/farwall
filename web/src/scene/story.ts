@@ -2,7 +2,8 @@
  * The page's story as numbers: where everything is for any scroll position and any lens.
  * Nothing here draws or touches the page, so all of it can be tested.
  */
-import { NORMAL_LENS_MM, viewFromLens } from '../lib/geometry.ts';
+import { FRAME, NORMAL_LENS_MM, viewFromLens } from '../lib/geometry.ts';
+import { PLACES } from '../lib/look.ts';
 
 export interface Box { x: number; y: number; width: number; height: number }
 export type Point = readonly [number, number, number];
@@ -10,8 +11,10 @@ export type Point = readonly [number, number, number];
 export interface Shot { from: Point; to: Point; focal: number }
 
 export interface Pose {
-  /** The phone's lens in mm. */
+  /** The phone's lens in mm. It took the photo. */
   lens: number;
+  /** The lens that the barrel's ring points at. */
+  ring: number;
   /** Width divided by height of the photo when it was taken. */
   shape: number;
   /** How many times deeper the room is built than the real one. */
@@ -28,13 +31,19 @@ export interface Pose {
   set: Box;
   /** The lens barrel comes up from the lower edge of the screen. */
   barrel: Box;
-  /** The marks beside the index line: how sure the reading is. Both ends sit on `lens` when there is none. */
+  /** The marks beside the index line: how sure the reading is. Both ends sit on `ring` when there is none. */
   range: readonly [number, number];
   /** 0 = the caliper is off the screen, 1 = its jaws hold the photo. */
   caliper: number;
   /** How far the measuring lines are drawn: along the room, along the bed. */
   roomLine: number;
   bedLine: number;
+  /** How clearly the pillows' first outlines show over the pulled photo. */
+  outline: number;
+  /** How many parts of the photo the model has looked at again. */
+  looks: number;
+  /** 0 = nothing answered yet, 1 = every answer is on the page. */
+  told: number;
 }
 
 /** What the model said about one photo. */
@@ -50,12 +59,15 @@ export const EYE = 1.35;
 
 export const CHAPTERS = ['wall', 'set', 'rooms', 'pull', 'read', 'proof', 'close'] as const;
 export type Chapter = (typeof CHAPTERS)[number];
+export const NORMAL = NORMAL_LENS_MM;
 export const WIDEST = 13;
 export const LONGEST = 35;
 /** The shape of a phone photo. */
 export const PHONE_SHAPE = 4 / 3;
 /** The model sees every photo in this frame. */
-export const FRAME_SHAPE = 288 / 224;
+export const FRAME_SHAPE = FRAME.width / FRAME.height;
+/** The model looks again at this many parts. */
+export const LOOKS = PLACES.length;
 /** How far the caliper pulls the photo. */
 export const PULLED = 1.2;
 
@@ -77,13 +89,14 @@ export function blend(a: Pose, b: Pose, t: number): Pose {
   if (t <= 0) return a;
   if (t >= 1) return b;
   return {
-    lens: mixRatio(a.lens, b.lens, t), shape: mixRatio(a.shape, b.shape, t), depth: mixRatio(a.depth, b.depth, t),
+    lens: mixRatio(a.lens, b.lens, t), ring: mixRatio(a.ring, b.ring, t), shape: mixRatio(a.shape, b.shape, t), depth: mixRatio(a.depth, b.depth, t),
     print: mixBox(a.print, b.print, t), border: mix(a.border, b.border, t),
     studio: mix(a.studio, b.studio, t), opened: mix(a.opened, b.opened, t),
     shot: { from: mixPoint(a.shot.from, b.shot.from, t), to: mixPoint(a.shot.to, b.shot.to, t), focal: mixRatio(a.shot.focal, b.shot.focal, t) },
     set: mixBox(a.set, b.set, t), barrel: mixBox(a.barrel, b.barrel, t),
     range: [mixRatio(a.range[0], b.range[0], t), mixRatio(a.range[1], b.range[1], t)],
     caliper: mix(a.caliper, b.caliper, t), roomLine: mix(a.roomLine, b.roomLine, t), bedLine: mix(a.bedLine, b.bedLine, t),
+    outline: mix(a.outline, b.outline, t), looks: mix(a.looks, b.looks, t), told: mix(a.told, b.told, t),
   };
 }
 
@@ -117,16 +130,17 @@ export function poseOf(chapter: Chapter, t: number, lens: number, layout: Layout
   const print = boxes.print ?? screen;
   const away: Box = { x: layout.width / 2 - 150, y: layout.height * 1.35, width: 300, height: 220 };
   const base: Pose = {
-    lens, shape: PHONE_SHAPE, depth: 1, print, border: Math.max(6, print.width * 0.022), studio: 1, opened: 1, shot: SHOTS.above,
+    lens, ring: lens, shape: PHONE_SHAPE, depth: 1, print, border: Math.max(6, print.width * 0.022), studio: 1, opened: 1, shot: SHOTS.above,
     set: boxes.set ?? screen, barrel: boxes.barrel ?? away, range: [lens, lens], caliper: 0, roomLine: 0, bedLine: 0,
+    outline: 0, looks: 0, told: 0,
   };
-  const at = (mm: number) => ({ lens: mm, range: [mm, mm] as const });
+  const at = (mm: number) => ({ lens: mm, ring: mm, range: [mm, mm] as const });
+  const read = { looks: LOOKS, told: 1 }; // Stays so to the end: the looking must not run backwards on the way out.
   switch (chapter) {
     case 'wall':
       return { ...base, shape: print.width / print.height, border: 0, studio: 0, opened: 0, shot: SHOTS.behind };
-    case 'set': // The set opens, and the lens turns to its widest.
-      return { ...base, ...at(mixRatio(lens, WIDEST, during(t, 0.3, 0.85))), print: fit(print, PHONE_SHAPE),
-        opened: during(t, 0, 0.35), roomLine: during(t, 0.1, 0.3) };
+    case 'set': // The set is open. The lens turns to its widest, and only the photo changes.
+      return { ...base, ...at(mixRatio(lens, WIDEST, during(t, 0.25, 0.8))), print: fit(print, PHONE_SHAPE), roomLine: during(t, 0.02, 0.2) };
     case 'rooms': { // The room grows, the lens grows with it, and the photo does not change.
       const grown = during(t, 0.12, 0.72);
       const shot = { from: mixPoint(SHOTS.above.from, SHOTS.long.from, grown), to: mixPoint(SHOTS.above.to, SHOTS.long.to, grown),
@@ -136,20 +150,20 @@ export function poseOf(chapter: Chapter, t: number, lens: number, layout: Layout
     case 'pull': { // Room for the pulled photo, whose height stays the same.
       const pulled = fit(print, PHONE_SHAPE * PULLED);
       const width = pulled.height * PHONE_SHAPE * mix(1, PULLED, during(t, 0.25, 0.75));
-      return { ...base, ...at(NORMAL_LENS_MM), print: { ...pulled, width }, studio: 0, caliper: 1 };
+      return { ...base, ...at(NORMAL_LENS_MM), print: { ...pulled, width }, studio: 0, caliper: 1, outline: during(t, 0.04, 0.2) };
     }
-    case 'read': { // The pulled photo is squeezed into the model's frame. Then the lens turns to the answer.
-      const { reading } = layout, told = during(t, 0.4, 0.75), sure = during(t, 0.65, 0.95);
-      return { ...base, studio: 0, print: mixBox(fit(print, PHONE_SHAPE * PULLED), fit(print, FRAME_SHAPE), during(t, 0.08, 0.36)),
-        shape: PHONE_SHAPE, lens: mixRatio(LONGEST, reading.lens, told),
-        range: [mixRatio(LONGEST, mixRatio(reading.lens, reading.low, sure), told), mixRatio(LONGEST, mixRatio(reading.lens, reading.high, sure), told)] };
+    case 'read': { // The pulled photo is squeezed into the model's frame and looked at twice. Then the lens turns to the answer.
+      const { reading } = layout, found = during(t, 0.56, 0.8), sure = during(t, 0.74, 0.95);
+      return { ...base, studio: 0, print: mixBox(fit(print, PHONE_SHAPE * PULLED), fit(print, FRAME_SHAPE), during(t, 0.04, 0.24)),
+        lens: NORMAL, ring: mixRatio(LONGEST, reading.lens, found), looks: LOOKS * clamp((t - 0.27) / 0.29), told: clamp((t - 0.62) / 0.33),
+        range: [mixRatio(LONGEST, mixRatio(reading.lens, reading.low, sure), found), mixRatio(LONGEST, mixRatio(reading.lens, reading.high, sure), found)] };
     }
     case 'proof':
-      return { ...base, print: { ...print, y: -print.height * 1.4 }, studio: 0 };
+      return { ...base, ...read, print: { ...print, y: -print.height * 1.4 }, studio: 0 };
     case 'close': { // The whole room folds toward us until the far wall is as wide as the screen.
       const shape = screen.width / screen.height, { tanX } = viewFromLens(NORMAL_LENS_MM, shape);
       const near = Math.min(0.62, (0.94 * ROOM.width) / (2 * tanX * ROOM.depth));
-      return { ...base, ...at(NORMAL_LENS_MM), print: screen, shape, border: 0, studio: 0, opened: 0, shot: SHOTS.behind,
+      return { ...base, ...read, ...at(NORMAL_LENS_MM), print: screen, shape, border: 0, studio: 0, opened: 0, shot: SHOTS.behind,
         depth: mixRatio(1, near, during(t, 0, 0.7)) };
     }
   }

@@ -6,22 +6,16 @@
  */
 import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, type Material, Mesh, MeshStandardMaterial, Vector2 } from 'three';
 import { ENGRAVED, type Look, type Metals, engraving } from './metal.ts';
+import { angleOf } from './ring.ts';
 import { type Box, LONGEST, WIDEST, clamp } from './story.ts';
 
 const TILT = (31 * Math.PI) / 180;
-/** Radians of ring per e-fold of lens, so equal steps of zoom are equal turns. */
-const TURN = 2.05;
-const MIDDLE = Math.sqrt(WIDEST * LONGEST);
 const NUMBERS = [13, 16, 20, 26, 35];
 const NAMES: Record<number, string> = { 13: '0.5x', 26: '1x' };
 const RING = { from: 45, to: 74, radius: 97.4 };
 const FIXED = { from: 75.6, to: 91, radius: 96 };
 /** Lowest and highest part of the barrel on the screen, in its own units. */
 const SEEN = { low: 38, high: 176 };
-
-/** How far around the ring a lens sits. */
-export const angleOf = (lens: number) => TURN * Math.log(lens / MIDDLE);
-export const lensAt = (angle: number) => clamp(MIDDLE * Math.exp(angle / TURN), WIDEST, LONGEST);
 
 export class LensBarrel {
   readonly group = new Group();

@@ -10,8 +10,8 @@ import { viewFromLens } from '../lib/geometry.ts';
 import { Caliper } from './caliper.ts';
 import { LensBarrel } from './lens.ts';
 import { type Look, lamp, metals, reflections } from './metal.ts';
-import type { FilmSet } from './set.ts';
-import { type Box, EYE, PHONE_SHAPE, type Point, type Pose } from './story.ts';
+import { BED, type FilmSet, ROOM_LINE } from './set.ts';
+import { type Box, EYE, PHONE_SHAPE, type Point, type Pose, ROOM } from './story.ts';
 
 /** What the window of the room looks out on. */
 const SKY = '#F6F1F8';
@@ -31,7 +31,7 @@ export class Stage {
   private readonly veil: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly border: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly printShade = new Shade('#2A1836', 0.34);
-  private readonly barrelShade = new Shade('#1B1024', 0.5);
+  private readonly barrelShade = new Shade('#1B1024', 0.44);
   private readonly caliperShade = new Shade('#1B1024', 0.4);
   private readonly small = new WebGLRenderTarget(320, 240, { type: HalfFloatType, samples: 4 });
   private readonly paper: Color;
@@ -123,20 +123,27 @@ export class Stage {
     }
 
     this.barrel.fit(pose.barrel);
-    this.barrel.turn(pose.lens);
-    this.barrel.span(pose.lens, ...pose.range);
-    const { barrel } = pose, lens = { ...barrel, x: barrel.x + barrel.width * 0.05, width: barrel.width * 0.9, height: barrel.height + 80 };
-    this.barrelShade.under(lens, barrel.width * 0.055, barrel.width * -0.01, 1);
-    this.caliper.hold(outer, border, pose.caliper, 0);
-    const beam = { x: outer.x - outer.width * 0.1, y: outer.y - outer.height * 0.15, width: outer.width * 1.2, height: outer.height * 0.1 };
+    this.barrel.turn(pose.ring);
+    this.barrel.span(pose.ring, ...pose.range);
+    // The rim is round, so its shadow starts well below the top.
+    const { barrel } = pose, wide = barrel.width, rim = barrel.y + barrel.height - wide * LensBarrel.height;
+    this.barrelShade.under({ x: barrel.x + wide * 0.06, y: rim + wide * 0.14, width: wide * 0.88, height: wide }, wide * 0.075, 0, 1);
+    const raised = this.caliper.hold(outer, border, pose.caliper, 0);
+    const beam = { x: outer.x - outer.width * 0.1, y: outer.y - outer.height * 0.15 - raised, width: outer.width * 1.2, height: outer.height * 0.1 };
     this.caliperShade.under(beam, 9, 9, pose.caliper);
     renderer.render(this.shades, this.screen);
     renderer.clearDepth();
     renderer.render(this.tools, this.screen);
   }
 
-  /** Where a spot on the set is on the screen, for the labels. Call after `draw`. */
-  whereIs(point: Point): { x: number; y: number } {
+  /** The middle of each measuring line on the screen, for the labels. Call after `draw`. */
+  spotOfRoom(pose: Pose) { return this.whereIs([ROOM_LINE.x, ROOM_LINE.y, (-ROOM.depth * pose.depth) / 2]); }
+  spotOfBed(pose: Pose) { return this.whereIs([BED.side, BED.top, (-(BED.near + BED.head) * pose.depth) / 2]); }
+
+  /** Swaps in the large pictures. */
+  sharpen(folder: string) { return this.set.sharpen(folder); }
+
+  private whereIs(point: Point): { x: number; y: number } {
     const spot = new Vector3(...point).project(this.crew);
     return { x: ((spot.x + 1) / 2) * this.width, y: ((1 - spot.y) / 2) * this.height };
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { viewFromLens } from '../lib/geometry.ts';
-import { CHAPTERS, EYE, FRAME_SHAPE, type Layout, PHONE_SHAPE, PULLED, ROOM, fit, poseAt, poseOf, timeAt, wallOf } from './story.ts';
+import { CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, poseAt, poseOf, timeAt, wallOf } from './story.ts';
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const layout: Layout = {
@@ -40,13 +40,19 @@ describe('the story', () => {
     expect(end.width).toBeLessThanOrEqual(480);
   });
 
-  it('squeezes the pulled photo into the frame, then turns the lens to the reading', () => {
+  it('squeezes the pulled photo into the frame, then turns the ring to the reading', () => {
     const start = poseOf('read', 0, 26, layout), end = poseOf('read', 1, 26, layout);
     expect(start.print.width / start.print.height).toBeCloseTo(PHONE_SHAPE * PULLED);
     expect(start.range[1] / start.range[0]).toBeCloseTo(1);
     expect(end.print.width / end.print.height).toBeCloseTo(FRAME_SHAPE);
-    expect([end.lens, ...end.range].map((mm) => Math.round(mm))).toEqual([24, 21, 28]);
+    expect([end.ring, ...end.range].map((mm) => Math.round(mm))).toEqual([24, 21, 28]);
+    expect([start.lens, end.lens]).toEqual([26, 26]); // Reading a photo does not change it.
     expect(end.shape).toBe(PHONE_SHAPE); // Only the paper changes shape. What the lens saw stays the same.
+  });
+
+  it('never starts to look again once the photo has been read', () => {
+    const read = 2 * CHAPTERS.indexOf('read') + 1;
+    for (let time = read; time < 2 * CHAPTERS.length; time += 0.1) expect(poseAt(time, 26, layout)).toMatchObject({ looks: LOOKS, told: 1 });
   });
 
   it('knows where the far wall is on the screen', () => {

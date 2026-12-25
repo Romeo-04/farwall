@@ -8,7 +8,7 @@ import { FRAME, lensMm, viewFromLens } from './geometry.ts';
 
 const NATURAL = FRAME.width / FRAME.height;
 /** Size, then place across and up-down: 0 is the left or upper edge, 1 the right or lower one. */
-const PLACES = [
+export const PLACES = [
   [1, 0.5, 0.5], [0.62, 0, 0.7], [0.62, 1, 0.7], [0.62, 0.5, 0.6], [0.62, 0.5, 1], [0.62, 0.25, 0.3], [0.62, 0.75, 0.3],
 ] as const;
 /** The model's numbers for one picture, in this order. */

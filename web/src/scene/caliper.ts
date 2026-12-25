@@ -64,14 +64,15 @@ export class Caliper {
 
   /** `print` is the photo with its border. The jaws close on it. */
   hold(print: Box, border: number, held: number, screenTop: number) {
-    const size = (print.height - 2 * border) / TALL, edge = border / size;
+    const size = (print.height - 2 * border) / TALL, edge = border / size, raised = (1 - held) * (print.y - screenTop + 180 * size);
     this.group.scale.setScalar(size);
-    this.group.position.set(print.x + border, -(print.y + border) + (1 - held) * (print.y - screenTop + 180 * size), 0);
+    this.group.position.set(print.x + border, raised - print.y - border, 0);
     this.group.rotation.x = -0.12;
     this.fixed.position.x = -edge;
     this.beam.position.set(edge, 0, 0);
     this.slider.position.x = (print.width - 2 * border) / size + edge;
     this.group.visible = held > 0.001;
+    return raised;
   }
 
   private engrave(look: Look) {

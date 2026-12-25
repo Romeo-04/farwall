@@ -104,11 +104,11 @@ export class FilmSet {
     paint.needsUpdate = true;
   }
 
-  /** Puts every part where the pose says. */
+  /** Puts every part where the pose says. Lid and wall go far enough to leave a tall phone screen too. */
   arrange(pose: Pose) {
     for (const name of LONGER) this.parts.get(name)?.scale.setZ(pose.depth);
     for (const name of PUSHED) this.parts.get(name)?.position.setZ(-ROOM.depth * (pose.depth - 1));
-    for (const name of FLIES_UP) this.parts.get(name)?.position.setY(5.5 * pose.opened);
+    for (const name of FLIES_UP) this.parts.get(name)?.position.setY(11 * pose.opened);
     for (const name of SLIDES_OFF) this.parts.get(name)?.position.setX(8 * pose.opened);
     this.roomShadow.scale.setZ(pose.depth);
     this.shapeCone(pose);
