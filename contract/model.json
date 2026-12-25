@@ -1,0 +1,37 @@
+{
+ "file": "farwall.onnx",
+ "bytes": 5043468,
+ "sha256": "acf62e49e50e0fa9887a56d5b568c1e9a9550e8a18f0926da2b9d766b7e1c360",
+ "frame": [
+  288,
+  224
+ ],
+ "outputs": [
+  "lens",
+  "shape",
+  "pitch",
+  "roll",
+  "room",
+  "lens_spread",
+  "shape_spread"
+ ],
+ "lens_centre_mm": 24.0,
+ "range": {
+  "share": 0.8,
+  "lens": 1.7707099532666335,
+  "shape": 1.2367319471125873
+ },
+ "verdict": {
+  "false_alarms": 0.05,
+  "wider": 1.408480486689489,
+  "narrower": -1.6118138345996973
+ },
+ "room_at_least": 0.7171811379731745,
+ "made_from": {
+  "run": "06",
+  "step": 10800,
+  "backbone": "mobilenetv4_conv_small.e2400_r224_in1k",
+  "width": 96,
+  "hidden": 192
+ }
+}
