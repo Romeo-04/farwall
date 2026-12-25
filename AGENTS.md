@@ -45,6 +45,7 @@ ml/.venv/Scripts/python -m pytest ml/tests
 cd web && npm run dev
 cd web && npm test
 cd web && npm run build
+cd web && npm run check:page   # after a build: uses the site as a visitor does
 ```
 
 ## Authority
