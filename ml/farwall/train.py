@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import itertools
 import json
 import math
 import pathlib
@@ -16,53 +17,73 @@ import time
 import numpy as np
 import torch
 
-from . import data, geometry as g, metrics, sources
+from . import data, geometry as g, metrics, reading, sources
 from .model import Reader, loss
 
 
 class Exam:
-    """The same validation pictures every time: real photos as taken, and matched stretch pairs."""
+    """The same validation photos every time: real photos as taken, and matched stretch pairs."""
 
     def __init__(self, root, lists):
-        self.rows = lists["val"]
-        photos = [data.load(root / "commons" / "img" / f"{r['id']}.jpg") for r in self.rows]
-        self.lens = np.array([r["f35"] for r in self.rows], float)
-        self.shape = np.array([p.shape[1] / p.shape[0] for p in photos])
-        self.plain = np.stack([g.squeeze(p) for p in photos])
-        self.cuts = {s: [metrics.matched_crop(shape, r["id"], s) for shape, r in zip(self.shape, self.rows)]
-                     for s in (1.0, 1.2)}
-        self.cut = {s: np.stack([cut_out(p, c) for p, c in zip(photos, cuts)]) for s, cuts in self.cuts.items()}
+        self.root, self.rows, self.pairs = root, lists["val"], lists["plain_val"]
         rng = np.random.default_rng(1)
         made = [data.from_panorama(rng, data.load(path)) for path in lists["rounds_val"] for _ in range(3)]
         self.made = np.stack([picture for picture, _ in made])
         self.made_truth = np.stack([values for _, (values, _) in made])
 
-    def grade(self, answer) -> dict:
-        out = answer(self.plain)
-        lens = np.exp(out[:, 0] + data.LENS_CENTRE)
-        off = metrics.miss(lens, self.lens)
-        wide = self.lens <= 20
-        scores = {}
+    def grade(self, ask) -> dict:
+        photos = lambda: (data.load(self.root / "commons" / "img" / f"{r['id']}.jpg") for r in self.rows)  # noqa: E731
+        read = read_all(ask, photos())
+        truth = np.array([r["f35"] for r in self.rows], float)
+        lens, spread = (np.array([getattr(r, name) for r in read]) for name in ("lens_mm", "lens_spread"))
+        off, wide = metrics.miss(lens, truth), truth <= 20
+
+        scores, once, off_shape, sure = {}, {}, [], []
         for s in (1.0, 1.2):
-            true_shape = np.exp(answer(self.cut[s])[:, 1])
-            scores[s] = np.array([c.file_shape for c in self.cuts[s]]) / true_shape
-        shape_off = metrics.miss(np.exp(out[:, 1]), self.shape)
-        made = answer(self.made)
+            cuts, pictures = [], []
+            for photo, crop in self.matched(s):
+                cuts.append(crop)
+                pictures.append(photo)
+            read = read_all(ask, pictures)
+            file_shape = np.array([c.file_shape for c in cuts])
+            scores[s] = file_shape / np.array([r.true_shape for r in read])
+            once[s] = file_shape / np.exp(ask(np.stack([g.squeeze(p) for p in pictures]))[:, 1])
+            off_shape.append(np.log(scores[s] / s))
+            sure.append([r.shape_spread for r in read])
+        off_shape, sure = np.concatenate(off_shape), np.concatenate(sure)
+        made = ask(self.made)
         return dict(lens_miss=float(np.median(off)), within_25=float((off <= 0.25).mean()),
-                    lens_lean=float(np.median(np.log(lens / self.lens))),
-                    made_lens_miss=float(np.median(np.abs(made[:, 0] - self.made_truth[:, 0]))),
-                    made_shape_miss=float(np.median(np.abs(made[:, 1] - self.made_truth[:, 1]))),
                     wide_rank=metrics.ranking(-lens[wide], -lens[~wide]),
-                    shape_miss=float(np.median(shape_off)), stretch_rank=metrics.ranking(scores[1.2], scores[1.0]),
-                    lens_cover=metrics.coverage(np.log(lens / self.lens), out[:, 5], 0.8),
-                    shape_cover=metrics.coverage(out[:, 1] - np.log(self.shape), out[:, 6], 0.8))
+                    lens_lean=float(np.median(np.log(lens / truth))),
+                    stretch_rank=metrics.ranking(scores[1.2], scores[1.0]),
+                    stretch_rank_once=metrics.ranking(once[1.2], once[1.0]),
+                    shape_miss=float(np.median(np.abs(off_shape))),
+                    lens_cover=metrics.coverage(np.log(lens / truth), spread, 0.8),
+                    shape_cover=metrics.coverage(off_shape, sure, 0.8),
+                    made_lens_miss=float(np.median(np.abs(made[:, 0] - self.made_truth[:, 0]))),
+                    made_shape_miss=float(np.median(np.abs(made[:, 1] - self.made_truth[:, 1]))))
+
+    def matched(self, stretch):
+        """Validation photos cut so that the file's shape says nothing about the stretch."""
+        for row in self.pairs:
+            photo = data.load(self.root / "openimages" / "img" / f"{row['id']}.jpg")
+            crop = metrics.matched_crop(photo.shape[1] / photo.shape[0], int(row["id"], 16), stretch)
+            yield cut_out(photo, crop), crop
+
+
+def read_all(ask, photos, group=24) -> list[reading.Reading]:
+    """Reads any number of photos, a few in memory at a time."""
+    photos, out = iter(photos), []
+    while some := list(itertools.islice(photos, group)):
+        out += reading.read(ask, some)
+    return out
 
 
 def cut_out(photo, crop: metrics.Crop):
     height, width = photo.shape[:2]
     w, h = round(width * crop.width), round(height * crop.height)
     x, y = (width - w) // 2, (height - h) // 2
-    return g.squeeze(photo[y:y + h, x:x + w])
+    return photo[y:y + h, x:x + w].copy()
 
 
 def to_tensor(pictures, device):
@@ -136,7 +157,7 @@ def main():
               for inside in (True, False) for decays in (True, False)]
     optimizer = torch.optim.AdamW(groups, lr=args.rate, fused=device == "cuda")
 
-    started, best, sums = time.time(), math.inf, {}
+    started, best, sums, exams = time.time(), math.inf, {}, 0.0
     for step, (pictures, values, known) in enumerate(feed, 1):
         spent = (time.time() - started) / 60
         progress = max(step / args.steps, spent / args.minutes)
@@ -158,10 +179,12 @@ def main():
 
         done = progress >= 1
         if step % args.exam_every == 0 or done:
+            paused = time.time()
             marks = exam.grade(answers(average, device))
-            # Both halves count the same: the lens miss, and how often a stretch pair is ranked wrongly.
-            score = marks["lens_miss"] + 0.5 * (1 - marks["stretch_rank"]) + 0.5 * marks["shape_miss"]
-            line = dict(step=step, minutes=round(spent, 1), per_second=round(step * args.batch / (time.time() - started)),
+            exams += time.time() - paused
+            # The lens miss, and how often a stretch pair is ranked wrongly.
+            score = marks["lens_miss"] + 0.5 * (1 - marks["stretch_rank"])
+            line = dict(step=step, minutes=round(spent, 1), per_second=round(step * args.batch / (time.time() - started - exams)),
                         score=score, **marks, **{f"loss_{k}": v / args.exam_every for k, v in sums.items()})
             log.write(json.dumps(line) + "\n")
             log.flush()

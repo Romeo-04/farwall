@@ -10,6 +10,7 @@ collects them. This file must not import torch: five helpers would each load all
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -24,7 +25,7 @@ import numpy as np
 from . import data
 from .geometry import FRAME
 
-SHARES = "rounds=0.4,known=0.25,plain=0.27,other=0.08"
+SHARES = "rounds=0.3,known=0.22,plain=0.4,other=0.08"
 
 
 def person_of(author: str) -> str:
@@ -32,7 +33,11 @@ def person_of(author: str) -> str:
 
 
 def gather(root: pathlib.Path) -> dict:
-    """List every source on disk, with validation and test photographers taken out of training."""
+    """List every source on disk, with validation and test photographers taken out of training.
+
+    Photos with a camera note are rare, so a third of those people are held out. Of the many Open Images
+    photographers, 5 in 100 are kept for the final stretch test and 5 for validation.
+    """
     def read(name):
         rooms = root / name / "rooms.json"
         chance = json.loads(rooms.read_text()) if rooms.exists() else {}
@@ -45,17 +50,34 @@ def gather(root: pathlib.Path) -> dict:
     free = lambda rows: [r for r in rows if person_of(r["author"]) not in held_out]  # noqa: E731
 
     plain = [r for r in free(read("openimages")) if r["room"] is not None]
+    kept = {split: [r for r in plain if data.split_of(person_of(r["author"]), 5, 5) == split] for split in ("test", "val")}
+    held_out |= {person_of(r["author"]) for rows in kept.values() for r in rows}
+    plain = free(plain)
     rounds = sorted((root / "polyhaven" / "img").glob("*.jpg"))
     rounds += [root / "panoramas" / "img" / f"{r['id']}.jpg" for r in free(read("panoramas"))]
     rounds = [p for p in rounds if p.stat().st_size > 20_000]
     return dict(
         known=[r for r in known if data.split_of(r["grp"]) == "train" and r["indoors"] >= 0.35],
         val=[r for r in known if data.split_of(r["grp"]) == "val" and r["room"] >= 0.5],
+        plain_val=few_each([r for r in kept["val"] if r["room"] >= 0.6], 2),
+        plain_test=few_each([r for r in kept["test"] if r["room"] >= 0.6], 2),
         plain=[r for r in plain if r["room"] >= 0.3],
         # A few "other" photos do show rooms. The scene classifier finds them.
         other=[r for r in free(read("openimages_other")) if (r["room"] or 0) < 0.1] + [r for r in plain if r["room"] < 0.02],
         rounds=[p for p in rounds if data.split_of(p.stem) != "val"],
         rounds_val=[p for p in rounds if data.split_of(p.stem) == "val"])
+
+
+def few_each(rows, most: int) -> list[dict]:
+    """At most this many photos per person, so nobody's style decides a score."""
+    taken = collections.Counter()
+    kept = []
+    for row in rows:
+        person = person_of(row["author"])
+        if taken[person] < most:
+            kept.append(row)
+        taken[person] += 1
+    return kept
 
 
 def makers(root: pathlib.Path, lists: dict, pool: int, seed: int) -> dict:
@@ -92,7 +114,7 @@ def makers(root: pathlib.Path, lists: dict, pool: int, seed: int) -> dict:
 class Feed:
     """Batches from several helper programs, in the order they are ready."""
 
-    def __init__(self, root, helpers=5, batch=64, shares=SHARES, pool=14, seed=0):
+    def __init__(self, root, helpers=5, batch=64, shares=SHARES, pool=10, seed=0):
         command = [sys.executable, "-m", "farwall.sources", "--data", str(root), "--batch", str(batch),
                    "--shares", shares, "--pool", str(pool)]
         lean = os.environ | dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
@@ -140,7 +162,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--shares", default=SHARES)
-    parser.add_argument("--pool", type=int, default=14)
+    parser.add_argument("--pool", type=int, default=10)
     args = parser.parse_args()
     data.cv2.setNumThreads(1)
     shares = {k: float(v) for k, v in (part.split("=") for part in args.shares.split(","))}

@@ -29,10 +29,10 @@ LENS_RANGE = (11.0, 50.0)
 SHAPE_RANGE = (0.5, 2.1)
 
 
-def split_of(photographer: str) -> str:
-    """Every photo by one person lands in one split."""
+def split_of(photographer: str, test=24, val=10) -> str:
+    """Every photo by one person lands in one split. The shares are in people out of a hundred."""
     bucket = int(hashlib.sha1(photographer.encode()).hexdigest()[:8], 16) % 100
-    return "test" if bucket < 24 else "val" if bucket < 34 else "train"
+    return "test" if bucket < test else "val" if bucket < test + val else "train"
 
 
 def read_rows(path: pathlib.Path) -> list[dict]:
@@ -59,11 +59,13 @@ def answer(view: g.View | None = None, shape: float | None = None, pitch=None, r
 
 
 def pick_shape(rng) -> float:
-    """Half common camera shapes, half anything, so the model cannot lean on '4:3 is likely'."""
-    if rng.random() < 0.4:
-        shape = rng.choice([4 / 3, 4 / 3, 1.5, 1.5, 16 / 9, 1.0])
-        return float(shape if rng.random() < 0.72 else 1 / shape)
-    return float(np.exp(rng.uniform(math.log(SHAPE_RANGE[0]), math.log(SHAPE_RANGE[1]))))
+    """Half anything, for the first look. Half close to the frame's own shape, for the second.
+
+    No shape is more common than its neighbours, so the model cannot lean on "4:3 is likely".
+    """
+    if rng.random() < 0.5:
+        return float(np.exp(rng.uniform(math.log(SHAPE_RANGE[0]), math.log(SHAPE_RANGE[1]))))
+    return float(np.clip(g.FRAME[0] / g.FRAME[1] * math.exp(rng.normal(0, 0.17)), *SHAPE_RANGE))
 
 
 # --- one sample from each source ------------------------------------------------------------------
@@ -92,7 +94,7 @@ def from_known_lens(rng, photo, lens_mm, room=1.0):
                                 pitch=rng.uniform(-room_y, room_y), roll=rng.normal(0, 1.5))
             if picture is not None:
                 return picture, answer(wanted, room=room)
-    if choice < 0.8:
+    if choice < 0.9:
         picture, box = crop(rng, photo, smallest=0.55, off_centre=0.12)
         wanted = g.View(taken.tan_x * box[2] / width, taken.tan_y * box[3] / height)
         return g.squeeze(picture), answer(wanted, room=room)
@@ -101,10 +103,10 @@ def from_known_lens(rng, photo, lens_mm, room=1.0):
 
 def from_plain_photo(rng, photo, lens_mm=None, room=1.0):
     height, width = photo.shape[:2]
-    if rng.random() < 0.3:
+    if rng.random() < 0.1:
         picture, box = photo, (0, 0, width, height)
-    else:
-        picture, box = crop(rng, photo, smallest=0.5, off_centre=0.15 if lens_mm else 1.0)
+    else:  # Small parts too: the second look zooms in on them.
+        picture, box = crop(rng, photo, smallest=0.55 if lens_mm else 0.25, off_centre=0.15 if lens_mm else 1.0)
     view = None
     if lens_mm:
         taken = g.View.from_lens(lens_mm, width / height)
