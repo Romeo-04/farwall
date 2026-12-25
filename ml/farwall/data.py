@@ -43,7 +43,8 @@ def read_rows(path: pathlib.Path) -> list[dict]:
     return [json.loads(line) for line in path.open(encoding="utf8")]
 
 
-def answer(view: g.View | None = None, shape: float | None = None, pitch=None, roll=None, room=1.0):
+def answer(view: g.View | None = None, shape: float | None = None, pitch=None, roll=None, room: float | None = 1.0):
+    """The answer sheet of one picture. Leave out what is not known, and it will not be trained on."""
     values = np.zeros(len(TARGETS), np.float32)
     known = np.zeros(len(TARGETS), np.float32)
     if view is not None:
@@ -54,7 +55,8 @@ def answer(view: g.View | None = None, shape: float | None = None, pitch=None, r
     if pitch is not None:
         values[2], known[2] = pitch / 30, 1
         values[3], known[3] = roll / 10, 1
-    values[4], known[4] = room, 1
+    if room is not None:
+        values[4], known[4] = room, 1
     return values, known
 
 
@@ -68,15 +70,15 @@ def pick_shape(rng) -> float:
 
 # --- one sample from each source ------------------------------------------------------------------
 
-def from_panorama(rng, panorama):
+def from_panorama(rng, panorama, room=1.0):
     view = g.View.from_lens(float(np.exp(rng.uniform(*np.log(LENS_RANGE)))), pick_shape(rng))
     pitch = float(np.clip(rng.normal(-3, 9), -35, 35))
     roll = float(np.clip(rng.normal(0, 1.8), -8, 8))
     picture = g.look(panorama, view, yaw=rng.uniform(0, 360), pitch=pitch, roll=roll)
-    return picture, answer(view, pitch=pitch, roll=roll)
+    return picture, answer(view, pitch=pitch, roll=roll, room=room)
 
 
-def from_known_lens(rng, photo, lens_mm):
+def from_known_lens(rng, photo, lens_mm, room=1.0):
     height, width = photo.shape[:2]
     taken = g.View.from_lens(lens_mm, width / height)
     choice = rng.random()
@@ -91,12 +93,12 @@ def from_known_lens(rng, photo, lens_mm):
             picture = g.reframe(photo, taken, wanted, yaw=rng.uniform(-room_x, room_x),
                                 pitch=rng.uniform(-room_y, room_y), roll=rng.normal(0, 1.5))
             if picture is not None:
-                return picture, answer(wanted)
+                return picture, answer(wanted, room=room)
     if choice < 0.8:
         picture, box = crop(rng, photo, smallest=0.55, off_centre=0.12)
         wanted = g.View(taken.tan_x * box[2] / width, taken.tan_y * box[3] / height)
-        return g.squeeze(picture), answer(wanted)
-    return g.squeeze(photo), answer(taken)
+        return g.squeeze(picture), answer(wanted, room=room)
+    return g.squeeze(photo), answer(taken, room=room)
 
 
 def from_plain_photo(rng, photo, lens_mm=None, room=1.0):
@@ -163,6 +165,12 @@ def flip(rng, picture, values):
 
 # --- mixing the sources ---------------------------------------------------------------------------
 
+def is_room(chance: float) -> float | None:
+    """The scene classifier's word, used only when it is sure."""
+    return 1.0 if chance >= 0.6 else 0.0 if chance <= 0.06 else None
+
+
+
 def load(path) -> np.ndarray:
     # imread cannot open non-ASCII paths on Windows. File names here are ids, folders may not be.
     return cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
@@ -172,14 +180,18 @@ class PanoramaPool:
     """Keeps a few decoded panoramas in memory and swaps them slowly, because decoding is dear."""
 
     def __init__(self, paths, size, seed):
-        self.paths, self.rng = list(paths), np.random.default_rng(seed)
-        self.slots = [load(self.paths[i]) for i in self.rng.permutation(len(self.paths))[:size]]
+        self.paths = list(paths)
+        order = np.random.default_rng(seed).permutation(len(self.paths))[:size]
+        self.slots = [self._open(i) for i in order]
         self.uses = 0
+
+    def _open(self, i):
+        return load(self.paths[i]), self.paths[i]
 
     def draw(self, rng):
         self.uses += 1
         if self.uses % 12 == 0:
-            self.slots[int(rng.integers(len(self.slots)))] = load(self.paths[int(rng.integers(len(self.paths)))])
+            self.slots[int(rng.integers(len(self.slots)))] = self._open(int(rng.integers(len(self.paths))))
         return self.slots[int(rng.integers(len(self.slots)))]
 
 
