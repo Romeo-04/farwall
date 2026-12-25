@@ -7,10 +7,12 @@
 import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, type Material, Mesh, MeshStandardMaterial, Vector2 } from 'three';
 import { ENGRAVED, type Look, type Metals, engraving } from './metal.ts';
 import { angleOf } from './ring.ts';
-import { type Box, LONGEST, WIDEST, clamp } from './story.ts';
+import { type Box, clamp } from './story.ts';
 
+/** The lens numbers on the ring: every one from the first to the last has a mark, these also have their number. */
+export type Engraved = readonly number[];
 const TILT = (31 * Math.PI) / 180;
-const NUMBERS = [13, 16, 20, 26, 35];
+const NUMBERS: Engraved = [13, 16, 20, 26, 35];
 const NAMES: Record<number, string> = { 13: '0.5x', 26: '1x' };
 const RING = { from: 45, to: 74, radius: 97.4 };
 const FIXED = { from: 75.6, to: 91, radius: 96 };
@@ -24,7 +26,7 @@ export class LensBarrel {
   private size = 1;
   private marked = [0, 0];
 
-  constructor(metals: Metals, look: Look) {
+  constructor(metals: Metals, look: Look, private readonly lenses = NUMBERS) {
     const barrel = new Group();
     barrel.rotation.x = -TILT;
     this.group.add(barrel);
@@ -56,7 +58,7 @@ export class LensBarrel {
     this.turn(26);
   }
 
-  turn(lens: number) { this.ring.rotation.y = -angleOf(clamp(lens, WIDEST * 0.92, LONGEST * 1.08)); }
+  turn(lens: number) { this.ring.rotation.y = -angleOf(clamp(lens, this.lenses[0] * 0.92, this.lenses.at(-1)! * 1.08)); }
 
   /** Marks how sure the answer is, the way a lens shows its depth of field. Nothing to mark hides it. */
   span(value: number, low: number, high: number) {
@@ -89,13 +91,13 @@ export class LensBarrel {
     return engraving(around, tall, 6, '#ffffff', (pen) => {
       const at = (lens: number) => around / 2 + angleOf(lens) * RING.radius;
       pen.fillStyle = ENGRAVED;
-      for (let lens = WIDEST; lens <= LONGEST; lens++) {
-        const long = NUMBERS.includes(lens);
+      for (let lens = this.lenses[0]; lens <= this.lenses.at(-1)!; lens += lens < 35 ? 1 : 5) { // Longer ones lie closer together.
+        const long = this.lenses.includes(lens);
         pen.fillRect(at(lens) - (long ? 0.6 : 0.3), 0, long ? 1.2 : 0.6, long ? 5.6 : 3.4);
       }
       pen.textAlign = 'center';
       pen.textBaseline = 'alphabetic';
-      for (const lens of NUMBERS) {
+      for (const lens of this.lenses) {
         pen.font = `640 13.5px ${look.font}`;
         pen.fillText(String(lens), at(lens), 17.8);
         pen.font = `560 6.4px ${look.font}`;

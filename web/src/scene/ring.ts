@@ -7,4 +7,4 @@ const MIDDLE = Math.sqrt(WIDEST * LONGEST);
 
 /** How far around the ring a lens sits. */
 export const angleOf = (lens: number) => TURN * Math.log(lens / MIDDLE);
-export const lensAt = (angle: number) => clamp(MIDDLE * Math.exp(angle / TURN), WIDEST, LONGEST);
+export const lensAt = (angle: number, from = WIDEST, to = LONGEST) => clamp(MIDDLE * Math.exp(angle / TURN), from, to);
