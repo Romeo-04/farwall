@@ -21,6 +21,17 @@ def miss(guess, truth) -> np.ndarray:
     return np.exp(np.abs(np.log(np.asarray(guess, float) / np.asarray(truth, float)))) - 1
 
 
+# The four kinds of lens in room photos, by their longest in mm: very wide, wide, normal, long.
+KINDS = (20, 24.5, 30, math.inf)
+
+
+def even_miss(guess, truth) -> float:
+    """The typical miss for each kind of lens, averaged. Most photos come from a phone's main camera, so a tool
+    that always says 26 mm has a small typical miss. Here it does not."""
+    kind, each = np.searchsorted(KINDS, np.asarray(truth, float)), miss(guess, truth)
+    return float(np.mean([np.median(each[kind == k]) for k in np.unique(kind)]))
+
+
 def lean(truth, answer) -> dict:
     """An unsure reader stays close to the usual answer: it moves by `slope` when the truth moves by 1."""
     slope, shift = np.polyfit(truth, answer, 1)

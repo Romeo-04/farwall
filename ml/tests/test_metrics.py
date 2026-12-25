@@ -24,6 +24,13 @@ def test_miss_of_ten_percent():
     assert m.miss([11], [10])[0] == pytest.approx(0.10)
 
 
+def test_every_kind_of_lens_counts_the_same():
+    """Always saying 26 mm is right for 98 photos in 100 here, and still a bad answer."""
+    truth = [13] * 2 + [26] * 98
+    assert np.median(m.miss([26] * 100, truth)) == 0
+    assert m.even_miss([26] * 100, truth) == pytest.approx(0.5)  # 100% off for one kind, 0% for the other.
+
+
 def test_the_lean_is_found_and_taken_out():
     rng = np.random.default_rng(2)
     truth = rng.uniform(-0.6, 0.7, 2000)

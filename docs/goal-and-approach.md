@@ -83,11 +83,12 @@ that rely on straight lines alone must miss a stretch in a level photo.
 
 ## Checks that can fail
 
-The targets were set before training. `docs/evaluation.md` records what happened.
+The targets were set before training, all but M1b. `docs/evaluation.md` records what happened.
 
 | # | Check | Target |
 |---|---|---|
 | M1 | Typical lens miss on real room photos by photographers the model never saw | 10% or less |
+| M1b | The typical miss for very wide, wide, normal and long lenses, averaged | 12% or less |
 | M2 | Very wide photos (20 mm or less) ranked above the rest | 0.95 or more (1.00 is perfect) |
 | M3 | Photos stretched by 20% ranked above untouched ones, with file shapes matched so that shape gives nothing away | 0.85 or more |
 | M4 | The range the model gives holds the truth as often as it claims (stated 80%) | 72% to 88% |
@@ -97,6 +98,10 @@ The targets were set before training. `docs/evaluation.md` records what happened
 | P2 | Broken, tiny, huge or non-image files, and photos that are not rooms | A clear message for each |
 | P3 | Keyboard, touch and reduced motion all complete the main task | All three |
 | P4 | The page is readable before the 3D loads and when 3D is unavailable | Both |
+
+M1b was added on 2026-12-26, before the final test was run. Half of the test photos turned out to come from
+a phone's main camera, so a tool that says "26 mm" to everything has a typical miss of 8% and passes M1.
+Counted by kind of lens it misses by 31%.
 
 ## Risks
 

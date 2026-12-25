@@ -106,7 +106,8 @@ class Validation:
         truth, (lens, lens_spread), (off, shape_spread), once, lean = self.errors(ask)
         miss, wide = np.exp(np.abs(lens)) - 1, truth <= 20
         shape = np.concatenate([off[1.0], off[1.2]])
-        return dict(lens_miss=float(np.median(miss)), within_25=float((miss <= 0.25).mean()),
+        return dict(lens_miss=float(np.median(miss)), even_miss=metrics.even_miss(np.exp(lens) * truth, truth),
+                    within_25=float((miss <= 0.25).mean()),
                     wide_rank=metrics.ranking(-(lens + np.log(truth))[wide], -(lens + np.log(truth))[~wide]),
                     lens_lean=float(np.median(lens)),
                     stretch_rank=metrics.ranking(off[1.2] + np.log(1.2), off[1.0]),
