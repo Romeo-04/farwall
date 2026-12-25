@@ -4,7 +4,7 @@ The training photos are about 500 pixels wide. At that size traces of the origin
 the model's frame, and they tell a photo's true shape without any look at the room. In a photo of
 1,000 pixels or more they are averaged away, so every exam uses these larger copies.
 
-It also notes the author, licence and page of the Wikimedia photos. Resumes where it stopped.
+It also notes the author, licence and page of all Wikimedia photos. Resumes where it stopped.
 
     python scripts/fetch_exam_photos.py data
 """
@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 
 sys.path[:0] = [str(pathlib.Path(__file__).parents[1]), str(pathlib.Path(__file__).parent)]
-from farwall import sources  # noqa: E402
+from farwall import data, sources  # noqa: E402
 from fetch_commons_photos import AGENT, API, Client, credits  # noqa: E402
 from fetch_open_images import PHOTO  # noqa: E402
 
@@ -47,27 +47,35 @@ def open_images(root, rows):
     print(f"Open Images: {done} of {len(todo)} fetched, {len(rows)} in all", flush=True)
 
 
-def commons(root, rows):
+def pages(client, ids):
+    """What Wikimedia says about these photos, 50 at a time."""
+    for start in range(0, len(ids), 50):
+        query = dict(action="query", pageids="|".join(map(str, ids[start:start + 50])), prop="imageinfo",
+                     iiprop="url|size|extmetadata", iiextmetadatafilter="Artist|LicenseShortName", iiurlwidth=WIDTH,
+                     format="json", formatversion=2, maxlag=5)
+        for page in json.loads(client.get(API + "?" + urllib.parse.urlencode(query)))["query"]["pages"]:
+            if page.get("imageinfo"):
+                yield page, page["imageinfo"][0]
+            else:
+                print("gone:", page.get("pageid"), flush=True)
+        print(f"Wikimedia: {min(start + 50, len(ids))} of {len(ids)}", flush=True)
+
+
+def commons(root, exam):
+    """Larger copies of the exam photos, and the author and licence of every photo."""
     folder, notes = root / "commons" / "large", root / "commons" / "credits.jsonl"
     folder.mkdir(parents=True, exist_ok=True)
-    noted = {json.loads(line)["id"] for line in notes.open(encoding="utf8")} if notes.exists() else set()
-    todo = [r["id"] for r in rows if not (folder / f"{r['id']}.jpg").exists() or r["id"] not in noted]
-    client, done = Client(), 0
+    noted = {r["id"] for r in data.read_rows(notes)}
+    larger = {r["id"] for r in exam if not (folder / f"{r['id']}.jpg").exists()}
+    client = Client()
     with notes.open("a", encoding="utf8") as out:
-        for start in range(0, len(todo), 50):
-            query = dict(action="query", pageids="|".join(map(str, todo[start:start + 50])), prop="imageinfo",
-                         iiprop="url|size|extmetadata", iiextmetadatafilter="Artist|LicenseShortName", iiurlwidth=WIDTH,
-                         format="json", formatversion=2, maxlag=5)
-            for page in json.loads(client.get(API + "?" + urllib.parse.urlencode(query)))["query"]["pages"]:
-                info = (page.get("imageinfo") or [None])[0]
-                if not info:
-                    print("gone:", page.get("pageid"), flush=True)
-                    continue
-                if save(folder / f"{page['pageid']}.jpg", client.get(info["thumburl"])):
-                    out.write(json.dumps(dict(id=page["pageid"], title=page["title"], **credits(info)), ensure_ascii=False) + "\n")
-                    out.flush()
-                    done += 1
-            print(f"Wikimedia: {done} of {len(todo)}", flush=True)
+        for page, info in pages(client, sorted(larger | {r["id"] for r in data.read_rows(root / "commons" / "rows.jsonl")} - noted)):
+            number = page["pageid"]
+            if number in larger and not save(folder / f"{number}.jpg", client.get(info["thumburl"])):
+                continue
+            if number not in noted:
+                out.write(json.dumps(dict(id=number, title=page["title"], **credits(info)), ensure_ascii=False) + "\n")
+                out.flush()
 
 
 def main():
