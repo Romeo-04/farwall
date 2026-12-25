@@ -15,8 +15,11 @@ from . import data, metrics, reading
 
 
 def photo_of(root: pathlib.Path, row: dict) -> np.ndarray:
-    """Open Images photos are listed with their labels, Wikimedia Commons ones with the lens."""
-    return data.load(root / ("openimages" if "labels" in row else "commons") / "img" / f"{row['id']}.jpg")
+    """The larger copy, about 1,000 pixels wide: `scripts/fetch_exam_photos.py` says why.
+
+    Open Images photos are listed with their labels, Wikimedia Commons ones with the lens.
+    """
+    return data.load(root / ("openimages" if "labels" in row else "commons") / "large" / f"{row['id']}.jpg")
 
 
 def number_of(row: dict) -> int:
@@ -24,7 +27,10 @@ def number_of(row: dict) -> int:
 
 
 def stretched(photo: np.ndarray, number: int, stretch: float) -> np.ndarray:
-    """A file cut from this photo and widened by `stretch`. Its size is the same for every stretch."""
+    """A file cut from this photo and widened by `stretch`, the way photo programs do it.
+
+    Its size is the same for every stretch, so the file itself says nothing.
+    """
     height, width = photo.shape[:2]
     def cut(crop):
         w, h = round(width * crop.width), round(height * crop.height)
@@ -34,7 +40,7 @@ def stretched(photo: np.ndarray, number: int, stretch: float) -> np.ndarray:
     if stretch == 1:
         return untouched.copy()
     return cv2.resize(cut(metrics.matched_crop(width / height, number, stretch)), untouched.shape[1::-1],
-                      interpolation=cv2.INTER_AREA)
+                      interpolation=cv2.INTER_CUBIC)
 
 
 def look_at_all(ask, photos, group=24) -> list[reading.Looks]:

@@ -62,6 +62,14 @@ def number(value):
     return lensnote.number(value)
 
 
+def credits(info):
+    """Who took a photo, under which licence, and the page that says so."""
+    extra = info.get("extmetadata") or {}
+    artist = re.sub(r"<[^>]+>|\s+", " ", html.unescape((extra.get("Artist") or {}).get("value") or "")).strip()
+    return dict(author=artist, license=(extra.get("LicenseShortName") or {}).get("value") or "",
+                page=info.get("descriptionurl") or "")
+
+
 def shape_of(a, b):
     return max(a, b) / min(a, b)
 
@@ -84,14 +92,12 @@ def as_candidate(page, place):
         return None
     if STITCHED.search(" ".join([page["title"], str(noted.get("Software") or ""), str(noted.get("LensModel") or "")])):
         return None
-    extra = info.get("extmetadata") or {}
-    artist = re.sub(r"<[^>]+>|\s+", " ", html.unescape((extra.get("Artist") or {}).get("value") or "")).strip()
-    person = artist.lower() or info.get("user") or ""
+    credit = credits(info)
+    person = credit["author"].lower() or info.get("user") or ""
     return dict(id=page["pageid"], title=page["title"], tree=place, f35=round(lens, 2), f=fields.get("FocalLength", 0),
                 w=width, h=height, url=info["thumburl"], grp=hashlib.sha1(person.encode()).hexdigest()[:12],
                 cam=fields["Model"][:40], sw=str(noted.get("Software") or "")[:40], zoom=fields.get("DigitalZoomRatio", 0),
-                author=artist, license=(extra.get("LicenseShortName") or {}).get("value") or "",
-                page=info.get("descriptionurl") or "")
+                **credit)
 
 
 def scan(client, seconds, have):
