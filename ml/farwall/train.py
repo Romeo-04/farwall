@@ -10,15 +10,18 @@ import copy
 import itertools
 import json
 import math
+import os
 import pathlib
 import shutil
 import time
 
-import numpy as np
-import torch
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # Its 20 threads would reserve 0.6 GB and do nothing here.
 
-from . import data, geometry as g, metrics, reading, sources
-from .model import Reader, loss
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+from . import data, geometry as g, metrics, reading, sources  # noqa: E402
+from .model import Reader, loss  # noqa: E402
 
 
 class Exam:
@@ -40,14 +43,18 @@ class Exam:
 
         scores, once, off_shape, sure = {}, {}, [], []
         for s in (1.0, 1.2):
-            cuts, pictures = [], []
-            for photo, crop in self.matched(s):
-                cuts.append(crop)
-                pictures.append(photo)
-            read = read_all(ask, pictures)
+            cuts, frames = [], []
+
+            def one_by_one():
+                for photo, crop in self.matched(s):  # noqa: B023
+                    cuts.append(crop)  # noqa: B023
+                    frames.append(g.squeeze(photo))  # noqa: B023
+                    yield photo
+
+            read = read_all(ask, one_by_one())
             file_shape = np.array([c.file_shape for c in cuts])
             scores[s] = file_shape / np.array([r.true_shape for r in read])
-            once[s] = file_shape / np.exp(ask(np.stack([g.squeeze(p) for p in pictures]))[:, 1])
+            once[s] = file_shape / np.exp(ask(np.stack(frames))[:, 1])
             off_shape.append(np.log(scores[s] / s))
             sure.append([r.shape_spread for r in read])
         off_shape, sure = np.concatenate(off_shape), np.concatenate(sure)
@@ -108,10 +115,11 @@ def recolor(batch):
     return torch.where(some(0.1), batch.mean(1, keepdim=True), batch)
 
 
-def answers(model, device):
+def answers(model, device, group=32):
     @torch.no_grad()
     def answer(pictures):
-        parts = [model(to_tensor(pictures[i:i + 64], device)).float().cpu().numpy() for i in range(0, len(pictures), 64)]
+        parts = [model(to_tensor(pictures[i:i + group], device)).float().cpu().numpy()
+                 for i in range(0, len(pictures), group)]
         return np.concatenate(parts)
     return answer
 
@@ -125,6 +133,7 @@ def main():
     parser.add_argument("--steps", type=int, default=12000)
     parser.add_argument("--minutes", type=float, default=1e9, help="stop early, for equal-time comparisons")
     parser.add_argument("--batch", type=int, default=64)
+    parser.add_argument("--slices", type=int, default=1, help="work through each batch in this many parts, to save memory")
     parser.add_argument("--rate", type=float, default=1e-3)
     parser.add_argument("--exam-every", type=int, default=750)
     parser.add_argument("--shares", default=sources.SHARES)
@@ -165,17 +174,18 @@ def main():
         for group in optimizer.param_groups:
             group["lr"] = rate * group["scale"]
         model.train()
-        out = model(recolor(to_tensor(pictures, device)))
-        total, parts = loss(out, torch.from_numpy(values).to(device), torch.from_numpy(known).to(device))
         optimizer.zero_grad(set_to_none=True)
-        total.backward()
+        for some in zip(*(np.array_split(a, args.slices) for a in (pictures, values, known))):
+            out = model(recolor(to_tensor(some[0], device)))
+            total, parts = loss(out, *(torch.from_numpy(a).to(device) for a in some[1:]))
+            (total * len(some[0]) / len(pictures)).backward()
+            for name, part in parts.items():
+                sums[name] = sums.get(name, 0) + part / args.slices
         torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
         optimizer.step()
         with torch.no_grad():
             keep = min(0.999, step / (step + 20))
             torch._foreach_lerp_(slow, fast, 1 - keep)
-        for name, part in parts.items():
-            sums[name] = sums.get(name, 0) + part
 
         done = progress >= 1
         if step % args.exam_every == 0 or done:
@@ -196,8 +206,8 @@ def main():
                            args.run / "best.pt")
             torch.save(dict(settings=average.settings, weights=average.state_dict(), step=step, marks=marks),
                        args.run / "last.pt")
-            if shutil.disk_usage(args.run).free < 1.2e9:
-                print("stopping: less than 1.2 GB of disk left", flush=True)
+            if shutil.disk_usage(args.run).free < 0.8e9:
+                print("stopping: less than 0.8 GB of disk left", flush=True)
                 break
         if done:
             break

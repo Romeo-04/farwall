@@ -114,7 +114,7 @@ def makers(root: pathlib.Path, lists: dict, pool: int, seed: int) -> dict:
 class Feed:
     """Batches from several helper programs, in the order they are ready."""
 
-    def __init__(self, root, helpers=5, batch=64, shares=SHARES, pool=10, seed=0):
+    def __init__(self, root, helpers=5, batch=64, shares=SHARES, pool=6, seed=0):
         command = [sys.executable, "-m", "farwall.sources", "--data", str(root), "--batch", str(batch),
                    "--shares", shares, "--pool", str(pool)]
         lean = os.environ | dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
@@ -162,7 +162,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--shares", default=SHARES)
-    parser.add_argument("--pool", type=int, default=10)
+    parser.add_argument("--pool", type=int, default=6)
     args = parser.parse_args()
     data.cv2.setNumThreads(1)
     shares = {k: float(v) for k, v in (part.split("=") for part in args.shares.split(","))}
