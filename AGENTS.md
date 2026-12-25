@@ -1,0 +1,61 @@
+# Farwall: working agreement
+
+Farwall reads a room photo and says how wide the lens was and whether the photo was stretched
+sideways. It runs in the browser. The photo never leaves the device.
+
+## Map
+
+| Path | What it holds |
+|---|---|
+| `docs/` | Design, methods, plan, results, data card, model card, decisions |
+| `ml/` | The Python package that trains, tests and exports the model |
+| `web/` | The site: the 3D landing page and the photo checker |
+| `contract/` | Worked examples and the model's description, read by both `ml/` and `web/` |
+
+## Words
+
+Use these words in code, docs and on screen. One word for one thing.
+
+- **Lens**: 35 mm-equivalent focal length in mm. 13 is a phone's 0.5x camera, 26 its main camera.
+- **View**: how much the photo shows, as an angle across and an angle up-down.
+- **True shape**: width divided by height when the photo was taken.
+- **File shape**: width divided by height of the file.
+- **Stretch**: file shape divided by true shape. 1.00 is untouched, 1.20 is 20% wider.
+- **Depth factor**: 26 divided by the lens. How many times deeper the room looks than in a normal
+  phone photo.
+- **Reading**: the model's answer for one photo: lens and stretch, each with a range.
+
+## Rules
+
+- A fact has one owner. The formulas live in `ml/farwall/geometry.py` and `web/src/lib/geometry.ts`,
+  and both must pass `contract/geometry-cases.json`.
+- Test photos come from photographers that are not in the training set. Never tune on them.
+- Every number on the site comes from a file written by the evaluation script. Do not type results by
+  hand.
+- Photos and training runs stay in `ml/data/` and `ml/runs/`, which git ignores.
+- On screen, describe the lens. Never accuse the person who took the photo.
+- A change to a screen follows `DESIGN.md`.
+
+## Commands
+
+```sh
+# model
+ml/.venv/Scripts/python -m pytest ml/tests
+# site
+cd web && npm run dev
+cd web && npm test
+cd web && npm run build
+```
+
+## Authority
+
+Follow `AUTHORITY.md`. For this project:
+
+- Act without asking: edit files here, run tests, train, download openly licensed data into
+  `ml/data/`, commit locally.
+- Ask first: create a remote, push, deploy, publish the model or the data, add an outside service,
+  delete a dataset or a training run. Jhezra approves.
+- Never: commit photos of real people or rooms from the test set, send a visitor's photo anywhere,
+  state a result that no script produced.
+- Private data lives in: `ml/data/`, ignored by git.
+- Source of truth for results: `ml/results/`.
