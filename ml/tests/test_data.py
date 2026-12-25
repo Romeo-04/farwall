@@ -56,7 +56,7 @@ def world_at_every_size(world):
 
 @pytest.mark.parametrize("seed", range(12))
 def test_views_of_a_panorama_carry_the_true_lens_and_shape(world_at_every_size, seed):
-    picture, (values, known) = data.from_panorama(np.random.default_rng(seed), world_at_every_size)
+    picture, (values, known) = data.from_panorama(np.random.default_rng(seed), world_at_every_size, natural=seed % 2 == 1)
     check(picture, values, known)
 
 
@@ -66,7 +66,7 @@ def test_photos_with_a_known_lens_keep_true_answers_when_cut_or_reframed(world, 
     lens, shape = float(rng.uniform(13, 28)), float(rng.choice([4 / 3, 1.5, 0.75]))
     size = (900, round(900 / shape)) if shape > 1 else (round(900 * shape), 900)
     photo = g.look(world, g.View.from_lens(lens, shape), yaw=30, pitch=-5, size=size)
-    picture, (values, known) = data.from_known_lens(rng, photo, lens)
+    picture, (values, known) = data.from_known_lens(rng, photo, lens, natural=seed % 2 == 1)
     check(picture, values, known)
 
 
@@ -74,8 +74,17 @@ def test_photos_with_a_known_lens_keep_true_answers_when_cut_or_reframed(world, 
 def test_plain_photos_teach_the_shape_and_admit_the_lens_is_unknown(world, seed):
     rng = np.random.default_rng(seed)
     photo = g.look(world, g.View.from_lens(24, 1.5), size=(900, 600))
-    picture, (values, known) = data.from_plain_photo(rng, photo)
+    picture, (values, known) = data.from_plain_photo(rng, photo, natural=seed % 2 == 1)
     check(picture, values, known, lens_known=False)
+
+
+def test_pictures_for_the_second_look_have_nearly_the_shape_of_the_frame():
+    rng, frame = np.random.default_rng(1), g.FRAME[0] / g.FRAME[1]
+    off = {natural: np.array([math.log(data.pick_shape(rng, natural) / frame) for _ in range(4000)]) for natural in (True, False)}
+    assert abs(off[True].mean()) < 0.02 and off[True].std() == pytest.approx(data.NEARLY, abs=0.01)
+    # The others have any shape: as many between 0.5 and 0.7 as between 1.5 and 2.1.
+    low, high = (np.mean((np.exp(off[False]) * frame > a) & (np.exp(off[False]) * frame < 1.4 * a)) for a in (0.5, 1.5))
+    assert low == pytest.approx(high, abs=0.03) and low > 0.18
 
 
 def softer_across(picture):
@@ -84,14 +93,16 @@ def softer_across(picture):
     return math.log(np.abs(np.diff(grey, axis=0)).mean() / np.abs(np.diff(grey, axis=1)).mean())
 
 
+@pytest.mark.parametrize("natural", [False, True])
 @pytest.mark.parametrize("source", ["plain", "known", "panorama"])
-def test_the_pixels_of_a_photo_do_not_give_its_shape_away(source):
+def test_the_pixels_of_a_photo_do_not_give_its_shape_away(source, natural):
     """Pure noise shows no room. If its softness follows the shape, the model could read that and skip the room."""
     rng = np.random.default_rng(5)
     noise = rng.integers(0, 255, (342, 512, 3), np.uint8)
     around = data.levels(rng.integers(0, 255, (960, 1920, 3), np.uint8))
-    make = {"plain": lambda: data.from_plain_photo(rng, noise), "known": lambda: data.from_known_lens(rng, noise, 20),
-            "panorama": lambda: data.from_panorama(rng, around)}[source]
+    make = {"plain": lambda: data.from_plain_photo(rng, noise, natural),
+            "known": lambda: data.from_known_lens(rng, noise, 20, natural),
+            "panorama": lambda: data.from_panorama(rng, around, natural)}[source]
     made = [make() for _ in range(400)]
     softness = [softer_across(data.save(rng, picture)) for picture, _ in made]
     slope = np.polyfit([values[1] for _, (values, _) in made], softness, 1)[0]

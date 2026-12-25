@@ -32,6 +32,7 @@ TARGETS = ("lens", "shape", "pitch", "roll", "room")
 LENS_CENTRE = math.log(24.0)
 LENS_RANGE = (11.0, 50.0)
 SHAPE_RANGE = (0.5, 2.1)
+NEARLY = 0.17  # How far the shapes for the second look stray from the frame's own, on a log scale.
 SOFTEST = 0.42  # A sample is never saved with fewer pixels than this share of the frame.
 
 
@@ -64,14 +65,14 @@ def answer(view: g.View | None = None, shape: float | None = None, pitch=None, r
     return values, known
 
 
-def pick_shape(rng) -> float:
-    """Half anything, for the first look. Half close to the frame's own shape, for the second.
+def pick_shape(rng, natural: bool) -> float:
+    """Any shape for the first look. For the second one that looks natural in the frame, or nearly.
 
     No shape is more common than its neighbours, so the model cannot lean on "4:3 is likely".
     """
-    if rng.random() < 0.5:
-        return float(np.exp(rng.uniform(math.log(SHAPE_RANGE[0]), math.log(SHAPE_RANGE[1]))))
-    return float(np.clip(g.FRAME[0] / g.FRAME[1] * math.exp(rng.normal(0, 0.17)), *SHAPE_RANGE))
+    if natural:
+        return float(np.clip(g.FRAME[0] / g.FRAME[1] * math.exp(rng.normal(0, NEARLY)), *SHAPE_RANGE))
+    return float(np.exp(rng.uniform(math.log(SHAPE_RANGE[0]), math.log(SHAPE_RANGE[1]))))
 
 
 # --- how a sample is saved ------------------------------------------------------------------------
@@ -116,7 +117,7 @@ def levels(panorama) -> list[np.ndarray]:
     return out
 
 
-def from_panorama(rng, panorama: list[np.ndarray], room=1.0):
+def from_panorama(rng, panorama: list[np.ndarray], natural: bool, room=1.0):
     """`panorama` comes from `levels`."""
     per_radian = panorama[0].shape[1] / (2 * math.pi)
     seen = lambda view: (2 * view.tan_x * per_radian, 2 * view.tan_y * per_radian)  # noqa: E731  In pixels.
@@ -124,7 +125,8 @@ def from_panorama(rng, panorama: list[np.ndarray], room=1.0):
     longest = min(LENS_RANGE[1], per_radian * g.FILM_DIAGONAL_MM / (1.25 * 0.5 * math.hypot(*g.FRAME)))
 
     def draw_view():
-        return g.View.from_lens(float(np.exp(rng.uniform(math.log(LENS_RANGE[0]), math.log(longest)))), pick_shape(rng))
+        return g.View.from_lens(float(np.exp(rng.uniform(math.log(LENS_RANGE[0]), math.log(longest)))),
+                                pick_shape(rng, natural))
 
     view, another = draw_view(), draw_view()
     # As soft as another view would have been, or soft pictures would always mean long lenses.
@@ -137,14 +139,14 @@ def from_panorama(rng, panorama: list[np.ndarray], room=1.0):
     return picture, answer(view, pitch=pitch, roll=roll, room=room)
 
 
-def from_known_lens(rng, photo, lens_mm, room=1.0):
+def from_known_lens(rng, photo, lens_mm, natural: bool, room=1.0):
     height, width = photo.shape[:2]
     taken = g.View.from_lens(lens_mm, width / height)
     choice = rng.random()
     if choice < 0.45:
         # Another lens from the same spot, looking a little to one side.
         for _ in range(6):
-            wanted = g.View.from_lens(lens_mm * math.exp(rng.uniform(0.03, 0.75)), pick_shape(rng))
+            wanted = g.View.from_lens(lens_mm * math.exp(rng.uniform(0.03, 0.75)), pick_shape(rng, natural))
             room_x = math.degrees(math.atan(taken.tan_x)) - wanted.across_deg / 2
             room_y = math.degrees(math.atan(taken.tan_y)) - wanted.updown_deg / 2
             if room_x <= 0 or room_y <= 0:
@@ -155,29 +157,25 @@ def from_known_lens(rng, photo, lens_mm, room=1.0):
             if picture is not None:
                 return picture, answer(wanted, room=room)
     if choice < 0.9:
-        picture, box = crop(rng, photo, smallest=0.55, off_centre=0.12)
+        picture, box = crop(rng, photo, natural, smallest=0.55, off_centre=0.12)
         wanted = g.View(taken.tan_x * box[2] / width, taken.tan_y * box[3] / height)
         return shrink(rng, picture), answer(wanted, room=room)
     return shrink(rng, photo), answer(taken, room=room)
 
 
-def from_plain_photo(rng, photo, lens_mm=None, room=1.0):
-    height, width = photo.shape[:2]
+def from_plain_photo(rng, photo, natural: bool, room=1.0):
+    """Nobody noted the lens, so this teaches the shape alone."""
     if rng.random() < 0.1:
-        picture, box = photo, (0, 0, width, height)
+        picture = photo
     else:  # Small parts too: the second look zooms in on them.
-        picture, box = crop(rng, photo, smallest=0.55 if lens_mm else 0.25, off_centre=0.15 if lens_mm else 1.0)
-    view = None
-    if lens_mm:
-        taken = g.View.from_lens(lens_mm, width / height)
-        view = g.View(taken.tan_x * box[2] / width, taken.tan_y * box[3] / height)
-    return shrink(rng, picture), answer(view, shape=box[2] / box[3], room=room)
+        picture, _ = crop(rng, photo, natural, smallest=0.25, off_centre=1.0)
+    return shrink(rng, picture), answer(shape=picture.shape[1] / picture.shape[0], room=room)
 
 
-def crop(rng, photo, smallest, off_centre):
+def crop(rng, photo, natural, smallest, off_centre):
     """Cut out a box of random shape and size. Returns the cut and its (x, y, width, height)."""
     height, width = photo.shape[:2]
-    shape = pick_shape(rng)
+    shape = pick_shape(rng, natural)
     full_w, full_h = min(width, height * shape), min(height, width / shape)
     # A small part of a small photo holds too few pixels to show anything.
     enough = min(1.0, max(0.75 * g.FRAME[0] / full_w, 0.75 * g.FRAME[1] / full_h))
@@ -229,20 +227,23 @@ class PanoramaPool:
         return self.slots[int(rng.integers(len(self.slots)))]
 
 
-def batches(makers, shares, batch, seed=0):
-    """An endless stream of mixed pictures with their answers."""
+def batches(makers, shares, batch, seed=0, natural=0.5):
+    """An endless stream of mixed pictures, each with its answers and a mark if it was made for the second look.
+
+    `natural` is the share of those.
+    """
     rng = np.random.default_rng(seed)
     names = [n for n in shares if n in makers and shares[n] > 0]
     weights = np.array([shares[n] for n in names], float)
     while True:
-        pictures, values, known = [], [], []
-        for name in rng.choice(names, batch, p=weights / weights.sum()):
-            picture, (v, k) = makers[name](rng)
+        pictures, values, known, second = [], [], [], rng.random(batch) < natural
+        for name, look in zip(rng.choice(names, batch, p=weights / weights.sum()), second):
+            picture, (v, k) = makers[name](rng, look)
             picture, v = flip(rng, save(rng, picture), v)
             pictures.append(picture)
             values.append(v)
             known.append(k)
-        yield np.stack(pictures), np.stack(values), np.stack(known)
+        yield np.stack(pictures), np.stack(values), np.stack(known), second
 
 
 def balanced_by_lens(rows, power=0.5):

@@ -97,7 +97,7 @@ def main():
     optimizer = torch.optim.AdamW(groups, lr=args.rate, fused=device == "cuda")
 
     started, best, sums, exams = time.time(), math.inf, {}, 0.0
-    for step, (pictures, values, known) in enumerate(feed, 1):
+    for step, (pictures, values, known, _) in enumerate(feed, 1):
         spent = (time.time() - started) / 60
         progress = max(step / args.steps, spent / args.minutes)
         rate = args.rate * min(1, step / 400) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * min(1, progress))))

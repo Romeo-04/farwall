@@ -56,15 +56,18 @@ def test_a_photo_that_shows_a_room_is_not_taught_as_something_else(root):
     assert first not in [r["id"] for r in sources.gather(root)["other"]]
 
 
-def test_helpers_deliver_whole_batches(root):
-    feed = sources.Feed(root, helpers=2, batch=8, pool=2)
+@pytest.mark.parametrize("share", [0.0, 0.5, 1.0])
+def test_helpers_deliver_whole_batches(root, share):
+    feed = sources.Feed(root, helpers=2, batch=8, natural=share, pool=2)
     try:
-        stream = iter(feed)
+        stream, marked = iter(feed), []
         for _ in range(5):
-            pictures, values, known = next(stream)
+            pictures, values, known, natural = next(stream)
             assert pictures.shape == (8, FRAME[1], FRAME[0], 3) and pictures.std() > 5
             assert np.isfinite(values).all() and set(np.unique(known)) <= {0.0, 1.0}
             assert np.abs(values[:, 0]).max() < 1.2  # Lens, as a distance from 24 mm on a log scale.
+            marked.append(natural.mean())
+        assert abs(np.mean(marked) - share) < 0.35 and (0 < share < 1 or np.mean(marked) == share)
     finally:
         feed.close()
 

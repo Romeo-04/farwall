@@ -26,6 +26,7 @@ from . import data
 from .geometry import FRAME
 
 SHARES = "rounds=0.3,known=0.22,plain=0.4,other=0.08"
+NATURAL = 0.5  # The share of pictures made for the second look.
 
 
 def person_of(author: str) -> str:
@@ -90,31 +91,29 @@ def few_each(rows, most: int) -> list[dict]:
 
 
 def makers(root: pathlib.Path, lists: dict, pool: int, seed: int) -> dict:
-    """One function per source: each call makes one picture and its answer sheet."""
-    teacher = root / "openimages" / "teacher.json"
-    taught = json.loads(teacher.read_text()) if teacher.exists() else {}
+    """One function per source: each call makes one picture, for the first look or the second, and its answer sheet."""
     panoramas = data.PanoramaPool(lists["rounds"], pool, seed)
     cumulative = data.balanced_by_lens(lists["known"])
 
-    def rounds(rng):
+    def rounds(rng, natural):
         panorama, path = panoramas.draw(rng)
         # Poly Haven's are all rooms. The Wikimedia ones include halls and churches.
-        return data.from_panorama(rng, panorama, room=1.0 if path.parent.parent.name == "polyhaven" else None)
+        return data.from_panorama(rng, panorama, natural, room=1.0 if path.parent.parent.name == "polyhaven" else None)
 
-    def known(rng):
+    def known(rng, natural):
         row = lists["known"][data.draw(rng, cumulative)]
         photo = data.load(root / "commons" / "img" / f"{row['id']}.jpg")
-        return data.from_known_lens(rng, photo, row["f35"], room=data.is_room(row["room"]))
+        return data.from_known_lens(rng, photo, row["f35"], natural, room=data.is_room(row["room"]))
 
-    def plain(rng):
+    def plain(rng, natural):
         row = lists["plain"][int(rng.integers(len(lists["plain"])))]
         photo = data.load(root / "openimages" / "img" / f"{row['id']}.jpg")
-        return data.from_plain_photo(rng, photo, lens_mm=taught.get(row["id"]), room=data.is_room(row["room"]))
+        return data.from_plain_photo(rng, photo, natural, room=data.is_room(row["room"]))
 
-    def other(rng):
+    def other(rng, natural):
         row = lists["other"][int(rng.integers(len(lists["other"])))]
         folder = "openimages_other" if row.get("other") else "openimages"
-        return data.from_plain_photo(rng, data.load(root / folder / "img" / f"{row['id']}.jpg"), room=0.0)
+        return data.from_plain_photo(rng, data.load(root / folder / "img" / f"{row['id']}.jpg"), natural, room=0.0)
 
     made = dict(rounds=rounds, known=known, plain=plain, other=other)
     return {name: make for name, make in made.items() if lists[name]}
@@ -123,9 +122,9 @@ def makers(root: pathlib.Path, lists: dict, pool: int, seed: int) -> dict:
 class Feed:
     """Batches from several helper programs, in the order they are ready."""
 
-    def __init__(self, root, helpers=5, batch=64, shares=SHARES, pool=6, seed=0):
+    def __init__(self, root, helpers=5, batch=64, shares=SHARES, natural=NATURAL, pool=6, seed=0):
         command = [sys.executable, "-m", "farwall.sources", "--data", str(root), "--batch", str(batch),
-                   "--shares", shares, "--pool", str(pool)]
+                   "--shares", shares, "--natural", str(natural), "--pool", str(pool)]
         lean = os.environ | dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
         self.batch, self.ready = batch, queue.Queue(maxsize=helpers + 2)
         self.helpers = [subprocess.Popen(command + ["--seed", str(seed * 100 + i)], stdout=subprocess.PIPE, env=lean,
@@ -151,18 +150,21 @@ class Feed:
 
 
 def read_batch(pipe, batch):
-    """One batch from a pipe: pictures, answers, and which answers are known. None when it ended."""
+    """One batch from a pipe: pictures, answers, which answers are known, which pictures are for the second look.
+    None when it ended.
+    """
     width, height = FRAME
     pictures = np.empty((batch, height, width, 3), np.uint8)
     values, known = (np.empty((batch, len(data.TARGETS)), np.float32) for _ in range(2))
-    for part in (pictures, values, known):
+    natural = np.empty(batch, bool)
+    for part in (pictures, values, known, natural):
         view, done = memoryview(part).cast("B"), 0
         while done < len(view):
             got = pipe.readinto(view[done:])
             if not got:
                 return None
             done += got
-    return pictures, values, known
+    return pictures, values, known, natural
 
 
 def main():
@@ -171,13 +173,14 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--shares", default=SHARES)
+    parser.add_argument("--natural", type=float, default=NATURAL)
     parser.add_argument("--pool", type=int, default=6)
     args = parser.parse_args()
     data.cv2.setNumThreads(1)
     shares = {k: float(v) for k, v in (part.split("=") for part in args.shares.split(","))}
     made = makers(args.data, gather(args.data), args.pool, args.seed)
     try:
-        for batch in data.batches(made, shares, args.batch, args.seed):
+        for batch in data.batches(made, shares, args.batch, args.seed, args.natural):
             for part in batch:
                 sys.stdout.buffer.write(part.tobytes())
     except OSError:
