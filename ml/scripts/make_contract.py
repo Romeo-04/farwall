@@ -1,4 +1,4 @@
-"""Make the shared examples that hold pictures: a photo with a camera note, and squeezed pictures.
+"""Make the shared examples that are too long to type: a photo with a camera note, squeezed pictures, two looks.
 
     ml/.venv/Scripts/python ml/scripts/make_contract.py
 
@@ -16,7 +16,7 @@ from PIL.TiffImagePlugin import IFDRational
 
 ROOT = pathlib.Path(__file__).parents[2]
 sys.path.insert(0, str(ROOT / "ml"))
-from farwall import geometry  # noqa: E402
+from farwall import geometry, reading  # noqa: E402
 
 FRAME = (12, 9)
 PICTURES = (("a whole number of times smaller", 48, 36), ("a broken number of times smaller", 41, 29),
@@ -50,6 +50,23 @@ def squeezed_pictures(path):
     path.write_text(json.dumps(dict(about=about, frame=FRAME, tolerance=1.01, cases=cases), indent=1), encoding="utf8", newline="\n")
 
 
+def two_looks(path):
+    """Made-up model answers, and what the reading must make of them."""
+    rng, cases = np.random.default_rng(11), []
+    for width, height, guess in ((4032, 3024, 1.31), (3024, 4032, 0.8), (1920, 1080, 1.5), (601, 733, 2.05), (300, 300, 0.52)):
+        parts = reading.natural_parts(guess)
+        def rows(count, shape):
+            made = np.column_stack([rng.normal(0, 0.3, count), rng.normal(np.log(shape), 0.1, count), rng.normal(0, 0.2, (count, 2)),
+                                    rng.normal(1, 2, count), rng.uniform(0.04, 0.3, (count, 2))])
+            return made.round(5).tolist()
+        first, second = rows(2, guess), rows(len(parts), reading.NATURAL)
+        cases.append(dict(width=width, height=height, guess=guess, pixels=[reading.pixels(p, width, height) for p in parts],
+                          first=first, second=second, reading=vars(reading.combine(first, second, parts))))
+    about = "`guess` is the true shape from the first look. `pixels` are the parts for the second, as x, y, width, height."
+    path.write_text(json.dumps(dict(about=about, cases=cases), indent=1), encoding="utf8", newline="\n")
+
+
 if __name__ == "__main__":
     photo_with_note(ROOT / "contract" / "photo-with-note.jpg")
     squeezed_pictures(ROOT / "contract" / "squeeze-cases.json")
+    two_looks(ROOT / "contract" / "look-cases.json")

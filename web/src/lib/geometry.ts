@@ -6,6 +6,8 @@
 export const FILM_DIAGONAL_MM = Math.hypot(36, 24);
 /** A phone's main camera: the yardstick for "deeper than it looks". */
 export const NORMAL_LENS_MM = 26;
+/** Every photo is squeezed to this size before the model sees it. */
+export const FRAME = { width: 288, height: 224 };
 
 /** What a photo shows, as tangents of the half angles across and up-down. */
 export interface View { readonly tanX: number; readonly tanY: number }

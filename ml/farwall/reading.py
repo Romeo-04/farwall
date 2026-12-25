@@ -50,11 +50,16 @@ def natural_parts(true_shape: float) -> list[Part]:
             for size, x, y in PLACES]
 
 
+def pixels(part: Part, width: int, height: int) -> tuple[int, int, int, int]:
+    """The part of a photo of this size as x, y, width and height in whole pixels."""
+    whole = lambda value: math.floor(value + 0.5)  # noqa: E731  Python's own round() goes to even numbers.
+    w, h = max(1, whole(width * part.width)), max(1, whole(height * part.height))
+    return min(whole(width * part.x), width - w), min(whole(height * part.y), height - h), w, h
+
+
 def cut(photo: np.ndarray, part: Part) -> np.ndarray:
     """The part, squeezed into the model's frame."""
-    height, width = photo.shape[:2]
-    w, h = max(8, round(width * part.width)), max(8, round(height * part.height))
-    x, y = min(round(width * part.x), width - w), min(round(height * part.y), height - h)
+    x, y, w, h = pixels(part, photo.shape[1], photo.shape[0])
     return g.squeeze(photo[y:y + h, x:x + w])
 
 

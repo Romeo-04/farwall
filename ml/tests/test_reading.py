@@ -1,10 +1,22 @@
+import json
 import math
+import pathlib
 
 import numpy as np
 import pytest
 
 from farwall import data, geometry as g, reading
 from farwall.model import OUTPUTS
+
+
+SHARED = json.loads((pathlib.Path(__file__).parents[2] / "contract" / "look-cases.json").read_text(encoding="utf8"))
+
+
+@pytest.mark.parametrize("case", SHARED["cases"], ids=lambda c: f"{c['width']}x{c['height']}")
+def test_shared_examples(case):
+    parts = reading.natural_parts(case["guess"])
+    assert [list(reading.pixels(p, case["width"], case["height"])) for p in parts] == case["pixels"]
+    assert vars(reading.combine(case["first"], case["second"], parts)) == pytest.approx(case["reading"])
 
 
 def row(lens_mm=24.0, shape=1.5, spread=0.1, room=3.0):
