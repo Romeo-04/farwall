@@ -1,0 +1,102 @@
+"""Real photos with known answers, and what a reader makes of them.
+
+The trainer, the export and the final test all use this file, so a score means the same thing in each.
+"""
+
+from __future__ import annotations
+
+import itertools
+import pathlib
+
+import cv2
+import numpy as np
+
+from . import data, metrics, reading
+
+
+def photo_of(root: pathlib.Path, row: dict) -> np.ndarray:
+    """Open Images photos are listed with their labels, Wikimedia Commons ones with the lens."""
+    return data.load(root / ("openimages" if "labels" in row else "commons") / "img" / f"{row['id']}.jpg")
+
+
+def number_of(row: dict) -> int:
+    return int(row["id"], 16) if "labels" in row else int(row["id"])
+
+
+def stretched(photo: np.ndarray, number: int, stretch: float) -> np.ndarray:
+    """A file cut from this photo and widened by `stretch`. Its size is the same for every stretch."""
+    height, width = photo.shape[:2]
+    def cut(crop):
+        w, h = round(width * crop.width), round(height * crop.height)
+        x, y = (width - w) // 2, (height - h) // 2
+        return photo[y:y + h, x:x + w]
+    untouched = cut(metrics.matched_crop(width / height, number, 1.0))
+    if stretch == 1:
+        return untouched.copy()
+    return cv2.resize(cut(metrics.matched_crop(width / height, number, stretch)), untouched.shape[1::-1],
+                      interpolation=cv2.INTER_AREA)
+
+
+def look_at_all(ask, photos, group=24) -> list[reading.Looks]:
+    """Any number of photos, a few in memory at a time."""
+    photos, out = iter(photos), []
+    while some := list(itertools.islice(photos, group)):
+        out += reading.look_twice(ask, some)
+    return out
+
+
+def readings(looks) -> list[reading.Reading]:
+    return [reading.combine(one.first, one.second, one.parts) for one in looks]
+
+
+def read_lenses(ask, root, rows):
+    """The camera's own note in mm for each photo, and what the reader saw."""
+    return np.array([r["f35"] for r in rows], float), look_at_all(ask, (photo_of(root, r) for r in rows))
+
+
+def read_stretched(ask, root, rows, stretch: float):
+    """The shape of each widened file, and what the reader saw."""
+    shapes = []
+
+    def files():
+        for row in rows:
+            picture = stretched(photo_of(root, row), number_of(row), stretch)
+            shapes.append(picture.shape[1] / picture.shape[0])
+            yield picture
+
+    looks = look_at_all(ask, files())
+    return np.array(shapes), looks
+
+
+class Validation:
+    """The same photos every time. Training keeps the version of the model that does best on them."""
+
+    def __init__(self, root, lists):
+        self.root, self.rows, self.pairs = root, lists["val"], lists["plain_val"]
+
+    def errors(self, ask):
+        """How far off lens and shape are, on a log scale, each with the spread the model gave."""
+        truth, looks = read_lenses(ask, self.root, self.rows)
+        read = readings(looks)
+        lens = np.log([r.lens_mm for r in read]) - np.log(truth), np.array([r.lens_spread for r in read])
+        off, sure, once = {}, [], {}
+        for stretch in (1.0, 1.2):
+            shapes, looks = read_stretched(ask, self.root, self.pairs, stretch)
+            read = readings(looks)
+            off[stretch] = np.log(shapes) - np.log([r.true_shape for r in read]) - np.log(stretch)
+            once[stretch] = np.log(shapes) - np.array([one.first[0, 1] for one in looks])
+            sure.append([r.shape_spread for r in read])
+        return truth, lens, (off, np.concatenate(sure)), once
+
+    def grade(self, ask) -> dict:
+        truth, (lens, lens_spread), (off, shape_spread), once = self.errors(ask)
+        miss, wide = np.exp(np.abs(lens)) - 1, truth <= 20
+        shape = np.concatenate([off[1.0], off[1.2]])
+        return dict(lens_miss=float(np.median(miss)), within_25=float((miss <= 0.25).mean()),
+                    wide_rank=metrics.ranking(-(lens + np.log(truth))[wide], -(lens + np.log(truth))[~wide]),
+                    lens_lean=float(np.median(lens)),
+                    stretch_rank=metrics.ranking(off[1.2] + np.log(1.2), off[1.0]),
+                    stretch_rank_once=metrics.ranking(once[1.2], once[1.0]),
+                    shape_miss=float(np.median(np.abs(shape))),
+                    lens_cover=metrics.coverage(lens, metrics.half_width(lens_spread, 0.8)),
+                    shape_cover=metrics.coverage(shape, metrics.half_width(shape_spread, 0.8)))

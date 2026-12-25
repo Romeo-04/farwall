@@ -59,6 +59,10 @@ def gather(root: pathlib.Path) -> dict:
     return dict(
         known=[r for r in known if data.split_of(r["grp"]) == "train" and r["indoors"] >= 0.35],
         val=[r for r in known if data.split_of(r["grp"]) == "val" and r["room"] >= 0.5],
+        val_other=[r for r in known if data.split_of(r["grp"]) == "val" and data.is_room(r["room"]) == 0],
+        # Nobody has looked at these yet. `ml/results/test-photos.json` holds the ones that do show a room.
+        test=[r for r in known if data.split_of(r["grp"]) == "test" and r["room"] >= 0.1],
+        test_other=[r for r in known if data.split_of(r["grp"]) == "test" and data.is_room(r["room"]) == 0],
         plain_val=few_each([r for r in kept["val"] if r["room"] >= 0.6], 2),
         plain_test=few_each([r for r in kept["test"] if r["room"] >= 0.6], 2),
         plain=[r for r in plain if r["room"] >= 0.3],

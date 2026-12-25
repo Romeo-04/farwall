@@ -24,14 +24,14 @@ def test_miss_of_ten_percent():
     assert m.miss([11], [10])[0] == pytest.approx(0.10)
 
 
-def test_range_scale_makes_the_stated_share_hold_the_truth():
+def test_range_factor_makes_the_stated_share_hold_the_truth():
     rng = np.random.default_rng(1)
     spread = np.full(4000, 0.1)
-    # The model is twice as unsure as it admits.
+    # The model is twice as unsure as it admits, so its 80% range must be twice as wide.
     error = rng.laplace(0, 0.2, 4000)
-    scale = m.range_scale(error, spread, share=0.8)
-    assert scale == pytest.approx(2.0, abs=0.1)
-    assert m.coverage(error, spread * scale, share=0.8) == pytest.approx(0.8, abs=0.01)
+    factor = m.range_factor(error, spread, share=0.8)
+    assert factor == pytest.approx(2 * m.half_width(1, 0.8), rel=0.05)
+    assert m.coverage(error, spread * factor) == pytest.approx(0.8, abs=0.01)
 
 
 def test_bootstrap_keeps_photos_of_one_photographer_together():

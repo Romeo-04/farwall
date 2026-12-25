@@ -34,7 +34,7 @@ class Part:
 
 @dataclass(frozen=True)
 class Reading:
-    """The answer for one photo. The spreads are on a log scale, before `metrics.range_scale`."""
+    """The answer for one photo. The spreads are on a log scale, before the factors in `contract/model.json`."""
 
     lens_mm: float
     lens_spread: float
@@ -91,12 +91,23 @@ def combine(first, second, parts) -> Reading:
                    float(1 / (1 + math.exp(-first[:, 4].mean()))))
 
 
-def read(ask, photos) -> list[Reading]:
+@dataclass(frozen=True)
+class Looks:
+    """All the model said about one photo: `combine` turns it into a reading."""
+
+    first: np.ndarray
+    second: np.ndarray
+    parts: list[Part]
+
+
+def look_twice(ask, photos) -> list[Looks]:
     """`ask` takes a stack of squeezed pictures and returns one row of `model.OUTPUTS` for each."""
     whole = [g.squeeze(photo) for photo in photos]
     first = ask(np.stack([view for picture in whole for view in (picture, picture[:, ::-1])])).reshape(len(photos), 2, -1)
-    guesses = [math.exp(average(rows[:, 1], rows[:, 6])[0]) for rows in first]
-    parts = [natural_parts(guess) for guess in guesses]
+    parts = [natural_parts(math.exp(average(rows[:, 1], rows[:, 6])[0])) for rows in first]
     second = ask(np.stack([cut(photo, part) for photo, mine in zip(photos, parts) for part in mine]))
-    second = second.reshape(len(photos), len(PLACES), -1)
-    return [combine(*rows) for rows in zip(first, second, parts)]
+    return [Looks(*looks) for looks in zip(first, second.reshape(len(photos), len(PLACES), -1), parts)]
+
+
+def read(ask, photos) -> list[Reading]:
+    return [combine(looks.first, looks.second, looks.parts) for looks in look_twice(ask, photos)]

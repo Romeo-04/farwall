@@ -26,15 +26,14 @@ def half_width(spread, share: float):
     return np.asarray(spread, float) * -math.log(1 - share)
 
 
-def coverage(error, spread, share: float) -> float:
-    """The share of photos whose true value lies inside the range the model gave."""
-    return float((np.abs(np.asarray(error, float)) <= half_width(spread, share)).mean())
+def coverage(error, half) -> float:
+    """The share of photos whose true value lies inside the range, given half its width."""
+    return float((np.abs(np.asarray(error, float)) <= np.asarray(half, float)).mean())
 
 
-def range_scale(error, spread, share: float) -> float:
-    """The factor on the model's spread that makes the range hold the truth `share` of the time."""
-    needed = np.abs(np.asarray(error, float)) / half_width(spread, share)
-    return float(np.quantile(needed, share))
+def range_factor(error, spread, share: float) -> float:
+    """Half a range is the model's spread times this. It then holds the truth `share` of the time."""
+    return float(np.quantile(np.abs(np.asarray(error, float)) / np.asarray(spread, float), share))
 
 
 def interval(statistic, *columns, groups, seed=0, rounds=2000) -> tuple[float, float]:
