@@ -1,0 +1,26 @@
+{
+  "about": "Worked examples that the Python and the TypeScript formulas must both match. The 3:2 angles are the published angles of view for full-frame lenses, rounded to 0.1 degree. The 4:3 rows are phone cameras.",
+  "lens_to_view": [
+    { "lens_mm": 14, "shape": 1.5, "across_deg": 104.3, "updown_deg": 81.2, "diagonal_deg": 114.2 },
+    { "lens_mm": 16, "shape": 1.5, "across_deg": 96.7, "updown_deg": 73.7, "diagonal_deg": 107.0 },
+    { "lens_mm": 20, "shape": 1.5, "across_deg": 84.0, "updown_deg": 61.9, "diagonal_deg": 94.5 },
+    { "lens_mm": 24, "shape": 1.5, "across_deg": 73.7, "updown_deg": 53.1, "diagonal_deg": 84.1 },
+    { "lens_mm": 28, "shape": 1.5, "across_deg": 65.5, "updown_deg": 46.4, "diagonal_deg": 75.4 },
+    { "lens_mm": 35, "shape": 1.5, "across_deg": 54.4, "updown_deg": 37.8, "diagonal_deg": 63.4 },
+    { "lens_mm": 50, "shape": 1.5, "across_deg": 39.6, "updown_deg": 27.0, "diagonal_deg": 46.8 },
+    { "lens_mm": 13, "shape": 1.3333333, "across_deg": 106.2, "updown_deg": 89.9, "diagonal_deg": 118.0 },
+    { "lens_mm": 26, "shape": 1.3333333, "across_deg": 67.3, "updown_deg": 53.1, "diagonal_deg": 79.5 },
+    { "lens_mm": 24, "shape": 0.6666667, "across_deg": 53.1, "updown_deg": 73.7, "diagonal_deg": 84.1 }
+  ],
+  "stretch": [
+    { "about": "4:3 photo saved untouched", "file_shape": 1.3333333, "true_shape": 1.3333333, "stretch": 1.0 },
+    { "about": "4:3 photo made 20% wider", "file_shape": 1.6, "true_shape": 1.3333333, "stretch": 1.2 },
+    { "about": "3:2 photo squeezed to 80% of its width", "file_shape": 1.2, "true_shape": 1.5, "stretch": 0.8 }
+  ],
+  "depth_factor": [
+    { "about": "phone 0.5x camera", "lens_mm": 13, "factor": 2.0 },
+    { "about": "phone main camera, the yardstick", "lens_mm": 26, "factor": 1.0 },
+    { "about": "wide end of an interior photographer's zoom", "lens_mm": 16, "factor": 1.625 },
+    { "about": "a longer lens flattens the room", "lens_mm": 52, "factor": 0.5 }
+  ]
+}
