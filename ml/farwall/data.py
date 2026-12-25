@@ -16,8 +16,6 @@ import hashlib
 import json
 import math
 import pathlib
-import queue
-import threading
 
 import cv2
 import numpy as np
@@ -130,7 +128,7 @@ def crop(rng, photo, smallest, off_centre):
 
 
 def weather(rng, picture):
-    """Wear that says nothing about the lens: softness, noise, colour, light and compression."""
+    """Softness, noise and compression that say nothing about the lens. `train.recolor` does the rest."""
     height, width = picture.shape[:2]
     if rng.random() < 0.5:  # The same softness for every lens, or blur would give the lens away.
         factor = rng.uniform(1.0, 2.4)
@@ -138,21 +136,14 @@ def weather(rng, picture):
         small = cv2.resize(picture, (max(16, int(width / max(1, across))), max(16, int(height / max(1, updown)))),
                            interpolation=cv2.INTER_AREA)
         picture = cv2.resize(small, (width, height), interpolation=cv2.INTER_LINEAR)
-    out = picture.astype(np.float32)
-    out *= rng.uniform(0.7, 1.3) * (1 + rng.uniform(-0.12, 0.12, 3)).astype(np.float32)
-    if rng.random() < 0.5:
-        out = (out - out.mean()) * rng.uniform(0.7, 1.35) + out.mean()
     if rng.random() < 0.3:
-        out = 255 * np.clip(out / 255, 0, 1) ** rng.uniform(0.7, 1.5)
-    if rng.random() < 0.1:
-        out = np.repeat(out.mean(-1, keepdims=True), 3, -1)
-    if rng.random() < 0.3:
-        out += rng.normal(0, rng.uniform(1, 9), out.shape).astype(np.float32)
-    out = np.clip(out, 0, 255).astype(np.uint8)
+        cv2.setRNGSeed(int(rng.integers(2 ** 31)))
+        noise = cv2.randn(np.empty(picture.shape, np.int16), (0, 0, 0), (rng.uniform(1, 9),) * 3)
+        picture = cv2.add(picture, noise, dtype=cv2.CV_8U)
     if rng.random() < 0.4:
-        _, packed = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(35, 95))])
-        out = cv2.imdecode(packed, cv2.IMREAD_COLOR)
-    return out
+        _, packed = cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(35, 95))])
+        picture = cv2.imdecode(packed, cv2.IMREAD_COLOR)
+    return picture
 
 
 def flip(rng, picture, values):
@@ -168,7 +159,6 @@ def flip(rng, picture, values):
 def is_room(chance: float) -> float | None:
     """The scene classifier's word, used only when it is sure."""
     return 1.0 if chance >= 0.6 else 0.0 if chance <= 0.06 else None
-
 
 
 def load(path) -> np.ndarray:
@@ -195,44 +185,20 @@ class PanoramaPool:
         return self.slots[int(rng.integers(len(self.slots)))]
 
 
-class Mixer:
-    """An endless stream of batches, made by threads. OpenCV frees the interpreter lock."""
-
-    def __init__(self, sources, shares, batch, seed=0, threads=6, ahead=6):
-        self.sources = sources  # name -> function(rng) -> (picture, (values, known))
-        self.names = [n for n in shares if n in sources and shares[n] > 0]
-        weights = np.array([shares[n] for n in self.names], float)
-        self.weights, self.batch = weights / weights.sum(), batch
-        self.queue, self.stop = queue.Queue(ahead), threading.Event()
-        self.threads = [threading.Thread(target=self._work, args=(seed * 1000 + i,), daemon=True)
-                        for i in range(threads)]
-        for thread in self.threads:
-            thread.start()
-
-    def _work(self, seed):
-        rng = np.random.default_rng(seed)
-        while not self.stop.is_set():
-            pictures, values, known = [], [], []
-            for name in rng.choice(self.names, self.batch, p=self.weights):
-                picture, (v, k) = self.sources[name](rng)
-                picture, v = flip(rng, weather(rng, picture), v)
-                pictures.append(picture)
-                values.append(v)
-                known.append(k)
-            item = np.stack(pictures), np.stack(values), np.stack(known)
-            while not self.stop.is_set():
-                try:
-                    self.queue.put(item, timeout=1)
-                    break
-                except queue.Full:
-                    continue
-
-    def __iter__(self):
-        while True:
-            yield self.queue.get(timeout=120)
-
-    def close(self):
-        self.stop.set()
+def batches(makers, shares, batch, seed=0):
+    """An endless stream of worn, mixed pictures with their answers."""
+    rng = np.random.default_rng(seed)
+    names = [n for n in shares if n in makers and shares[n] > 0]
+    weights = np.array([shares[n] for n in names], float)
+    while True:
+        pictures, values, known = [], [], []
+        for name in rng.choice(names, batch, p=weights / weights.sum()):
+            picture, (v, k) = makers[name](rng)
+            picture, v = flip(rng, weather(rng, picture), v)
+            pictures.append(picture)
+            values.append(v)
+            known.append(k)
+        yield np.stack(pictures), np.stack(values), np.stack(known)
 
 
 def balanced_by_lens(rows, power=0.5):

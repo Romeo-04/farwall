@@ -1,0 +1,157 @@
+"""Which pictures the model learns from, and the helper programs that make them.
+
+Making a picture takes longer than learning from it, and Python threads hold each other up. So each
+helper is a small program of its own. It writes finished batches to its standard output, and `Feed`
+collects them. This file must not import torch: five helpers would each load all of it.
+
+    python -m farwall.sources --data data --seed 3 > batches.raw
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import queue
+import subprocess
+import sys
+import threading
+
+import numpy as np
+
+from . import data
+from .geometry import FRAME
+
+SHARES = "rounds=0.4,known=0.25,plain=0.27,other=0.08"
+
+
+def person_of(author: str) -> str:
+    return hashlib.sha1(author.strip().lower().encode()).hexdigest()[:12]
+
+
+def gather(root: pathlib.Path) -> dict:
+    """List every source on disk, with validation and test photographers taken out of training."""
+    def read(name):
+        rooms = root / name / "rooms.json"
+        chance = json.loads(rooms.read_text()) if rooms.exists() else {}
+        rows = [r | dict(room=chance.get(str(r["id"]), [None, None])[0], indoors=chance.get(str(r["id"]), [None, 1])[1])
+                for r in data.read_rows(root / name / "rows.jsonl")]
+        return [r for r in rows if (root / name / "img" / f"{r['id']}.jpg").exists()]
+
+    known = [r for r in read("commons") if r["room"] is not None]
+    held_out = {r["grp"] for r in known if data.split_of(r["grp"]) != "train"}
+    free = lambda rows: [r for r in rows if person_of(r["author"]) not in held_out]  # noqa: E731
+
+    plain = [r for r in free(read("openimages")) if r["room"] is not None]
+    rounds = sorted((root / "polyhaven" / "img").glob("*.jpg"))
+    rounds += [root / "panoramas" / "img" / f"{r['id']}.jpg" for r in free(read("panoramas"))]
+    rounds = [p for p in rounds if p.stat().st_size > 20_000]
+    return dict(
+        known=[r for r in known if data.split_of(r["grp"]) == "train" and r["indoors"] >= 0.35],
+        val=[r for r in known if data.split_of(r["grp"]) == "val" and r["room"] >= 0.5],
+        plain=[r for r in plain if r["room"] >= 0.3],
+        # A few "other" photos do show rooms. The scene classifier finds them.
+        other=[r for r in free(read("openimages_other")) if (r["room"] or 0) < 0.1] + [r for r in plain if r["room"] < 0.02],
+        rounds=[p for p in rounds if data.split_of(p.stem) != "val"],
+        rounds_val=[p for p in rounds if data.split_of(p.stem) == "val"])
+
+
+def makers(root: pathlib.Path, lists: dict, pool: int, seed: int) -> dict:
+    """One function per source: each call makes one picture and its answer sheet."""
+    teacher = root / "openimages" / "teacher.json"
+    taught = json.loads(teacher.read_text()) if teacher.exists() else {}
+    panoramas = data.PanoramaPool(lists["rounds"], pool, seed)
+    cumulative = data.balanced_by_lens(lists["known"])
+
+    def rounds(rng):
+        panorama, path = panoramas.draw(rng)
+        # Poly Haven's are all rooms. The Wikimedia ones include halls and churches.
+        return data.from_panorama(rng, panorama, room=1.0 if path.parent.parent.name == "polyhaven" else None)
+
+    def known(rng):
+        row = lists["known"][data.draw(rng, cumulative)]
+        photo = data.load(root / "commons" / "img" / f"{row['id']}.jpg")
+        return data.from_known_lens(rng, photo, row["f35"], room=data.is_room(row["room"]))
+
+    def plain(rng):
+        row = lists["plain"][int(rng.integers(len(lists["plain"])))]
+        photo = data.load(root / "openimages" / "img" / f"{row['id']}.jpg")
+        return data.from_plain_photo(rng, photo, lens_mm=taught.get(row["id"]), room=data.is_room(row["room"]))
+
+    def other(rng):
+        row = lists["other"][int(rng.integers(len(lists["other"])))]
+        folder = "openimages_other" if row.get("other") else "openimages"
+        return data.from_plain_photo(rng, data.load(root / folder / "img" / f"{row['id']}.jpg"), room=0.0)
+
+    made = dict(rounds=rounds, known=known, plain=plain, other=other)
+    return {name: make for name, make in made.items() if lists[name]}
+
+
+class Feed:
+    """Batches from several helper programs, in the order they are ready."""
+
+    def __init__(self, root, helpers=5, batch=64, shares=SHARES, pool=14, seed=0):
+        command = [sys.executable, "-m", "farwall.sources", "--data", str(root), "--batch", str(batch),
+                   "--shares", shares, "--pool", str(pool)]
+        lean = os.environ | dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+        self.batch, self.ready = batch, queue.Queue(maxsize=helpers + 2)
+        self.helpers = [subprocess.Popen(command + ["--seed", str(seed * 100 + i)], stdout=subprocess.PIPE, env=lean,
+                                         cwd=pathlib.Path(__file__).parents[1]) for i in range(helpers)]
+        for helper in self.helpers:
+            threading.Thread(target=self._collect, args=(helper,), daemon=True).start()
+
+    def _collect(self, helper):
+        while (item := read_batch(helper.stdout, self.batch)) is not None:
+            self.ready.put(item)
+        self.ready.put(None)
+
+    def __iter__(self):
+        while True:
+            item = self.ready.get(timeout=300)
+            if item is None:
+                raise RuntimeError("a picture helper stopped; its message is above")
+            yield item
+
+    def close(self):
+        for helper in self.helpers:
+            helper.kill()
+
+
+def read_batch(pipe, batch):
+    """One batch from a pipe: pictures, answers, and which answers are known. None when it ended."""
+    width, height = FRAME
+    pictures = np.empty((batch, height, width, 3), np.uint8)
+    values, known = (np.empty((batch, len(data.TARGETS)), np.float32) for _ in range(2))
+    for part in (pictures, values, known):
+        view, done = memoryview(part).cast("B"), 0
+        while done < len(view):
+            got = pipe.readinto(view[done:])
+            if not got:
+                return None
+            done += got
+    return pictures, values, known
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--data", type=pathlib.Path, required=True)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--batch", type=int, default=64)
+    parser.add_argument("--shares", default=SHARES)
+    parser.add_argument("--pool", type=int, default=14)
+    args = parser.parse_args()
+    data.cv2.setNumThreads(1)
+    shares = {k: float(v) for k, v in (part.split("=") for part in args.shares.split(","))}
+    made = makers(args.data, gather(args.data), args.pool, args.seed)
+    try:
+        for batch in data.batches(made, shares, args.batch, args.seed):
+            for part in batch:
+                sys.stdout.buffer.write(part.tobytes())
+    except OSError:
+        pass  # The trainer is done and closed the pipe.
+
+
+if __name__ == "__main__":
+    main()

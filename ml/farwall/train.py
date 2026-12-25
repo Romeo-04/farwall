@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import json
 import math
 import pathlib
@@ -17,68 +16,8 @@ import time
 import numpy as np
 import torch
 
-from . import data, geometry as g, metrics
+from . import data, geometry as g, metrics, sources
 from .model import Reader, loss
-
-
-def gather(root: pathlib.Path):
-    """List every source on disk, with validation and test photographers taken out of training."""
-    def read(name):
-        rooms = root / name / "rooms.json"
-        chance = json.loads(rooms.read_text()) if rooms.exists() else {}
-        rows = [r | dict(room=chance.get(str(r["id"]), [None, None])[0], indoors=chance.get(str(r["id"]), [None, 1])[1])
-                for r in data.read_rows(root / name / "rows.jsonl")]
-        return [r for r in rows if (root / name / "img" / f"{r['id']}.jpg").exists()]
-
-    known = [r for r in read("commons") if r["room"] is not None]
-    held_out = {r["grp"] for r in known if data.split_of(r["grp"]) != "train"}
-
-    def is_free(row):
-        person = hashlib.sha1(row["author"].strip().lower().encode()).hexdigest()[:12]
-        return person not in held_out and data.split_of(person) == "train"
-
-    plain = [r for r in read("openimages") if is_free(r) and r["room"] is not None]
-    other = [r for r in read("openimages_other") if is_free(r)]
-    rounds = [p for folder in ("polyhaven", "panoramas") for p in sorted((root / folder / "img").glob("*.jpg"))]
-    rounds = [p for p in rounds if p.stat().st_size > 20_000]
-    return dict(
-        known=[r for r in known if data.split_of(r["grp"]) == "train" and r["indoors"] >= 0.35],
-        val=[r for r in known if data.split_of(r["grp"]) == "val" and r["room"] >= 0.5],
-        plain=[r for r in plain if r["room"] >= 0.3],
-        other=other + [r for r in plain if r["room"] < 0.02],
-        rounds=[p for p in rounds if data.split_of(p.stem) != "val"],
-        rounds_val=[p for p in rounds if data.split_of(p.stem) == "val"])
-
-
-def sources(root, lists, pool, seed):
-    """One function per source: each call makes one picture and its answer sheet."""
-    teacher = root / "openimages" / "teacher.json"
-    taught = json.loads(teacher.read_text()) if teacher.exists() else {}
-    panoramas = data.PanoramaPool(lists["rounds"], pool, seed)
-    cumulative = data.balanced_by_lens(lists["known"])
-
-    def rounds(rng):
-        panorama, path = panoramas.draw(rng)
-        # Poly Haven's are all rooms. The Wikimedia ones include halls and churches.
-        return data.from_panorama(rng, panorama, room=1.0 if path.parent.parent.name == "polyhaven" else None)
-
-    def known(rng):
-        row = lists["known"][data.draw(rng, cumulative)]
-        photo = data.load(root / "commons" / "img" / f"{row['id']}.jpg")
-        return data.from_known_lens(rng, photo, row["f35"], room=data.is_room(row["room"]))
-
-    def plain(rng):
-        row = lists["plain"][int(rng.integers(len(lists["plain"])))]
-        photo = data.load(root / "openimages" / "img" / f"{row['id']}.jpg")
-        return data.from_plain_photo(rng, photo, lens_mm=taught.get(row["id"]), room=data.is_room(row["room"]))
-
-    def other(rng):
-        row = lists["other"][int(rng.integers(len(lists["other"])))]
-        folder = "openimages_other" if row.get("other") else "openimages"
-        return data.from_plain_photo(rng, data.load(root / folder / "img" / f"{row['id']}.jpg"), room=0.0)
-
-    made = dict(rounds=rounds, known=known, plain=plain, other=other)
-    return {name: make for name, make in made.items() if lists[name]}
 
 
 class Exam:
@@ -132,6 +71,19 @@ def to_tensor(pictures, device):
     return batch.permute(0, 3, 1, 2).float().div_(255)
 
 
+def recolor(batch):
+    """Light, contrast, colour cast and black-and-white, drawn anew for each picture."""
+    def spread(low, high, *shape):
+        return torch.empty(len(batch), *shape, 1, 1, device=batch.device).uniform_(low, high)
+    def some(share):
+        return torch.rand(len(batch), 1, 1, 1, device=batch.device) < share
+    batch = batch * spread(0.7, 1.3, 1) * (1 + spread(-0.12, 0.12, 3))
+    middle = batch.mean((1, 2, 3), keepdim=True)
+    batch = torch.where(some(0.5), (batch - middle) * spread(0.7, 1.35, 1) + middle, batch).clamp(0, 1)
+    batch = torch.where(some(0.3), batch ** spread(0.7, 1.5, 1), batch)
+    return torch.where(some(0.1), batch.mean(1, keepdim=True), batch)
+
+
 def answers(model, device):
     @torch.no_grad()
     def answer(pictures):
@@ -151,9 +103,8 @@ def main():
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--rate", type=float, default=1e-3)
     parser.add_argument("--exam-every", type=int, default=750)
-    parser.add_argument("--shares", default="rounds=0.4,known=0.25,plain=0.27,other=0.08")
-    parser.add_argument("--pool", type=int, default=50)
-    parser.add_argument("--threads", type=int, default=6)
+    parser.add_argument("--shares", default=sources.SHARES)
+    parser.add_argument("--helpers", type=int, default=5, help="programs that make pictures")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -162,11 +113,10 @@ def main():
     args.run.mkdir(parents=True, exist_ok=True)
     log = (args.run / "log.jsonl").open("a", encoding="utf8")
 
-    lists = gather(args.data)
+    lists = sources.gather(args.data)
     print({k: len(v) for k, v in lists.items()}, device, flush=True)
     exam = Exam(args.data, lists)
-    shares = {k: float(v) for k, v in (part.split("=") for part in args.shares.split(","))}
-    mixer = data.Mixer(sources(args.data, lists, args.pool, args.seed), shares, args.batch, args.seed, args.threads)
+    feed = sources.Feed(args.data.resolve(), args.helpers, args.batch, args.shares, seed=args.seed)
 
     if args.start_from:
         kept = torch.load(args.start_from, map_location="cpu", weights_only=True)
@@ -183,14 +133,14 @@ def main():
     optimizer = torch.optim.AdamW(groups, lr=args.rate, fused=device == "cuda")
 
     started, best, sums = time.time(), math.inf, {}
-    for step, (pictures, values, known) in enumerate(mixer, 1):
+    for step, (pictures, values, known) in enumerate(feed, 1):
         spent = (time.time() - started) / 60
         progress = max(step / args.steps, spent / args.minutes)
         rate = args.rate * min(1, step / 400) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * min(1, progress))))
         for group in optimizer.param_groups:
             group["lr"] = rate * group["scale"]
         model.train()
-        out = model(to_tensor(pictures, device))
+        out = model(recolor(to_tensor(pictures, device)))
         total, parts = loss(out, torch.from_numpy(values).to(device), torch.from_numpy(known).to(device))
         optimizer.zero_grad(set_to_none=True)
         total.backward()
@@ -223,12 +173,12 @@ def main():
                            args.run / "best.pt")
             torch.save(dict(settings=average.settings, weights=average.state_dict(), step=step, marks=marks),
                        args.run / "last.pt")
-            if shutil.disk_usage(args.run).free < 2.5e9:
-                print("stopping: less than 2.5 GB of disk left", flush=True)
+            if shutil.disk_usage(args.run).free < 1.2e9:
+                print("stopping: less than 1.2 GB of disk left", flush=True)
                 break
         if done:
             break
-    mixer.close()
+    feed.close()
     print(f"DONE best score {best:.4f}, {(time.time() - started) / 60:.1f} min", flush=True)
 
 

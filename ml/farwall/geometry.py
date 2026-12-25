@@ -63,15 +63,13 @@ def depth_factor(lens_mm: float) -> float:
     return NORMAL_LENS_MM / lens_mm
 
 
-def _rays(view: View, yaw: float, pitch: float, roll: float, size: tuple[int, int]) -> np.ndarray:
-    """One unit ray per pixel. x points right, y down, z ahead. Positive pitch looks up."""
+def _rays(view: View, yaw: float, pitch: float, roll: float, size: tuple[int, int]):
+    """One ray per pixel as three grids. x points right, y down, z ahead. Positive pitch looks up."""
     width, height = size
-    u = (np.arange(width, dtype=np.float32) + 0.5) / width * 2 - 1
-    v = (np.arange(height, dtype=np.float32) + 0.5) / height * 2 - 1
-    x, y = np.meshgrid(u * view.tan_x, v * view.tan_y)
-    rays = np.stack([x, y, np.ones_like(x)], -1)
-    rays /= np.linalg.norm(rays, axis=-1, keepdims=True)
-    return rays @ rotation(yaw, pitch, roll).T.astype(np.float32)
+    across = ((np.arange(width, dtype=np.float32) + 0.5) / width * 2 - 1) * view.tan_x
+    down = ((np.arange(height, dtype=np.float32) + 0.5) / height * 2 - 1)[:, None] * view.tan_y
+    turn = rotation(yaw, pitch, roll).astype(np.float32)
+    return tuple(turn[row, 0] * across + (turn[row, 1] * down.astype(np.float32) + turn[row, 2]) for row in range(3))
 
 
 def rotation(yaw: float, pitch: float, roll: float) -> np.ndarray:
@@ -85,10 +83,9 @@ def rotation(yaw: float, pitch: float, roll: float) -> np.ndarray:
 
 def look(panorama: np.ndarray, view: View, yaw=0.0, pitch=0.0, roll=0.0, size=FRAME) -> np.ndarray:
     """The picture a camera with this view would take inside a 360 degree photo."""
-    rays = _rays(view, yaw, pitch, roll, size)
+    x, y, z = _rays(view, yaw, pitch, roll, size)
     height, width = panorama.shape[:2]
-    lon = np.arctan2(rays[..., 0], rays[..., 2])
-    lat = np.arcsin(np.clip(rays[..., 1], -1, 1))
+    lon, lat = np.arctan2(x, z), np.arctan2(y, np.sqrt(x * x + z * z))
     columns = (lon / (2 * math.pi) + 0.5) * width - 0.5
     rows = (lat / math.pi + 0.5) * height - 0.5
     return cv2.remap(panorama, columns.astype(np.float32), rows.astype(np.float32),
@@ -98,11 +95,10 @@ def look(panorama: np.ndarray, view: View, yaw=0.0, pitch=0.0, roll=0.0, size=FR
 def reframe(photo: np.ndarray, taken: View, wanted: View, yaw=0.0, pitch=0.0, roll=0.0,
             size=FRAME) -> np.ndarray | None:
     """The picture another lens would take from the same spot, or None if it leaves the photo."""
-    rays = _rays(wanted, yaw, pitch, roll, size)
-    if rays[..., 2].min() <= 0.05:
+    x, y, z = _rays(wanted, yaw, pitch, roll, size)
+    if z.min() <= 0.05:
         return None
-    u = rays[..., 0] / rays[..., 2] / taken.tan_x
-    v = rays[..., 1] / rays[..., 2] / taken.tan_y
+    u, v = x / (z * taken.tan_x), y / (z * taken.tan_y)
     if max(np.abs(u).max(), np.abs(v).max()) > 1:
         return None
     height, width = photo.shape[:2]
