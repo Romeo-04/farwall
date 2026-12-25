@@ -6,12 +6,31 @@ The trainer, the export and the final test all use this file, so a score means t
 from __future__ import annotations
 
 import itertools
+import json
 import pathlib
 
 import cv2
 import numpy as np
 
-from . import data, metrics, reading
+from . import data, metrics, reading, sources
+
+
+RESULTS = pathlib.Path(__file__).parents[1] / "results"
+STRETCHES = (1.0, 1.1, 1.2, 1.3)
+
+
+def final_test(root: pathlib.Path, practice=False) -> tuple[dict, pathlib.Path]:
+    """The photos that every tool is asked about, and the folder for the results.
+
+    The test photos are those that passed the hand check. For practice there are the validation photos.
+    """
+    lists = sources.gather(root)
+    if practice:
+        return dict(lens=lists["val"], stretch=lists["plain_val"], other=lists["val_other"]), RESULTS.parent / "runs" / "practice"
+    kept = json.loads((RESULTS / "test-photos.json").read_text(encoding="utf8"))
+    passed = {test: {p["id"] for p in kept[test]} for test in ("lens", "stretch")}
+    return dict(lens=[r for r in lists["test"] if r["id"] in passed["lens"]],
+                stretch=[r for r in lists["plain_test"] if r["id"] in passed["stretch"]], other=lists["test_other"]), RESULTS
 
 
 def photo_of(root: pathlib.Path, row: dict) -> np.ndarray:

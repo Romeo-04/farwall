@@ -32,6 +32,11 @@ def person_of(author: str) -> str:
     return hashlib.sha1(author.strip().lower().encode()).hexdigest()[:12]
 
 
+def person(row: dict) -> str:
+    """Who took this photo, as a short code. The code of a name is the same in every source."""
+    return row.get("grp") or person_of(row["author"])
+
+
 def gather(root: pathlib.Path) -> dict:
     """List every source on disk, with validation and test photographers taken out of training.
 

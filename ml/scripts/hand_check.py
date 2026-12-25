@@ -68,14 +68,14 @@ def keep(root, not_rooms):
     kept, taken = dict(lens=[], stretch=[]), {}
     for number, (test, row) in enumerate(candidates(root)):
         # Both lists come from people who are in no other list. The order is random, so the first three are too.
-        person = row.get("grp") or sources.person_of(row["author"])
+        person = sources.person(row)
         if number in out or taken.get(person, 0) >= MOST_EACH:
             continue
         taken[person] = taken.get(person, 0) + 1
         license = (credits[row["id"]] if test == "lens" else row)["license"]
         kept[test].append(dict(id=row["id"], page=page_of(test, row), license=license))
     found = dict(rule=RULE, most_each=MOST_EACH, checked=len(candidates(root)), not_rooms=len(out),
-                 people={t: len({r.get("grp") or sources.person_of(r["author"]) for k, r in candidates(root)
+                 people={t: len({sources.person(r) for k, r in candidates(root)
                                  if k == t and r["id"] in {p["id"] for p in kept[t]}}) for t in kept}, **kept)
     target = pathlib.Path(__file__).parents[1] / "results" / "test-photos.json"
     target.write_text(json.dumps(found, indent=1) + "\n", encoding="utf8", newline="\n")
