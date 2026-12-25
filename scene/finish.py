@@ -17,6 +17,8 @@ import grade  # noqa: E402
 
 INSIDE, OUTSIDE = ("far", "walls", "bed", "things"), ("set",)
 QUALITY = {"far": 96, "walls": 92}  # Large plain walls show the blocks of a small file first.
+FOLDED = ("bed", "things")  # Cloth that lies inside the bed frame gets no light and would peep out as black marks.
+BURIED = 0.02
 
 
 def main(source: pathlib.Path, target: pathlib.Path):
@@ -27,6 +29,9 @@ def main(source: pathlib.Path, target: pathlib.Path):
         # The room's own light is set in light.py. Outside, open ground must match the page colour.
         exposure = 1.0 if name in INSIDE else 1.0 / ground
         used = (paint.sum(-1) + glow.sum(-1)) > 1e-4
+        if name in FOLDED:
+            buried = used & (lit.mean(-1) < BURIED) & (glow.sum(-1) < 1e-3)
+            used &= ~cv2.dilate(buried.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
         picture = grade.screen(lit * paint * exposure + glow * 0.9)
         save(target / name, fill(picture, used), QUALITY.get(name, 84))
         print(f"{name}: exposure {exposure:.2f}, average colour {(picture[used].mean(0) * 255).round().astype(int)}")
