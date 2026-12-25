@@ -49,9 +49,14 @@ def world():
     return direction_panorama()
 
 
+@pytest.fixture(scope="module")
+def world_at_every_size(world):
+    return data.levels(world)
+
+
 @pytest.mark.parametrize("seed", range(12))
-def test_views_of_a_panorama_carry_the_true_lens_and_shape(world, seed):
-    picture, (values, known) = data.from_panorama(np.random.default_rng(seed), world)
+def test_views_of_a_panorama_carry_the_true_lens_and_shape(world_at_every_size, seed):
+    picture, (values, known) = data.from_panorama(np.random.default_rng(seed), world_at_every_size)
     check(picture, values, known)
 
 
@@ -71,6 +76,26 @@ def test_plain_photos_teach_the_shape_and_admit_the_lens_is_unknown(world, seed)
     photo = g.look(world, g.View.from_lens(24, 1.5), size=(900, 600))
     picture, (values, known) = data.from_plain_photo(rng, photo)
     check(picture, values, known, lens_known=False)
+
+
+def softer_across(picture):
+    """How much softer a picture is from left to right than from top to bottom, on a log scale."""
+    grey = picture.astype(float).mean(2)
+    return math.log(np.abs(np.diff(grey, axis=0)).mean() / np.abs(np.diff(grey, axis=1)).mean())
+
+
+@pytest.mark.parametrize("source", ["plain", "known", "panorama"])
+def test_the_pixels_of_a_photo_do_not_give_its_shape_away(source):
+    """Pure noise shows no room. If its softness follows the shape, the model could read that and skip the room."""
+    rng = np.random.default_rng(5)
+    noise = rng.integers(0, 255, (342, 512, 3), np.uint8)
+    around = data.levels(rng.integers(0, 255, (960, 1920, 3), np.uint8))
+    make = {"plain": lambda: data.from_plain_photo(rng, noise), "known": lambda: data.from_known_lens(rng, noise, 20),
+            "panorama": lambda: data.from_panorama(rng, around)}[source]
+    made = [make() for _ in range(400)]
+    softness = [softer_across(data.save(rng, picture)) for picture, _ in made]
+    slope = np.polyfit([values[1] for _, (values, _) in made], softness, 1)[0]
+    assert abs(slope) < 0.17  # It was -0.37 when cuts went into the frame straight away.
 
 
 def test_a_flip_reverses_the_lean_and_nothing_else():

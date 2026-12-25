@@ -7,6 +7,11 @@ Three sources, each good at something different:
 - Room photos with no lens note: they still show what an unstretched room looks like.
 
 Every sample ends up squeezed to one frame, so the model never sees the shape of a file.
+
+A photo's own pixels are square, and small photos carry traces of them into the frame: blocks of
+compression, edges that are a little softer one way. Those traces tell the true shape without a look at
+the room, and they are gone in any photo of a normal size. So every sample is first saved at a random
+size and proportion (`file_size`), as if somebody had stretched it, and only then squeezed.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ TARGETS = ("lens", "shape", "pitch", "roll", "room")
 LENS_CENTRE = math.log(24.0)
 LENS_RANGE = (11.0, 50.0)
 SHAPE_RANGE = (0.5, 2.1)
+SOFTEST = 0.42  # A sample is never saved with fewer pixels than this share of the frame.
 
 
 def split_of(photographer: str, test=24, val=10) -> str:
@@ -68,13 +74,66 @@ def pick_shape(rng) -> float:
     return float(np.clip(g.FRAME[0] / g.FRAME[1] * math.exp(rng.normal(0, 0.17)), *SHAPE_RANGE))
 
 
-# --- one sample from each source ------------------------------------------------------------------
+# --- how a sample is saved ------------------------------------------------------------------------
 
-def from_panorama(rng, panorama, room=1.0):
-    view = g.View.from_lens(float(np.exp(rng.uniform(*np.log(LENS_RANGE)))), pick_shape(rng))
+def most_pixels(across: float, updown: float) -> float:
+    """The largest share of the frame's size at which this many pixels still blend into their neighbours."""
+    return min(across / g.FRAME[0], updown / g.FRAME[1]) / 1.25
+
+
+def file_size(rng, most: float) -> tuple[int, int]:
+    """A width and height in pixels that say nothing about what the sample shows."""
+    share = max(SOFTEST, min(most, 1.6) / (1 if rng.random() < 0.5 else rng.uniform(1, 2.2)))
+    lean = rng.uniform(-0.35, 0.35)
+    return (max(24, round(g.FRAME[0] * share * math.exp(min(0, lean)))),
+            max(24, round(g.FRAME[1] * share * math.exp(min(0, -lean)))))
+
+
+def save(rng, picture):
+    """Noise and compression at the size of the file, then into the frame. `train.recolor` does the rest."""
+    if rng.random() < 0.3:
+        cv2.setRNGSeed(int(rng.integers(2 ** 31)))
+        noise = cv2.randn(np.empty(picture.shape, np.int16), (0, 0, 0), (rng.uniform(1, 9),) * 3)
+        picture = cv2.add(picture, noise, dtype=cv2.CV_8U)
+    if rng.random() < 0.4:
+        _, packed = cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(35, 95))])
+        picture = cv2.imdecode(packed, cv2.IMREAD_COLOR)
+    return g.squeeze(picture)
+
+
+def shrink(rng, cut):
+    height, width = cut.shape[:2]
+    return cv2.resize(cut, file_size(rng, most_pixels(width, height)), interpolation=cv2.INTER_AREA)
+
+
+# --- one sample from each source, at the size of its file ------------------------------------------
+
+def levels(panorama) -> list[np.ndarray]:
+    """The panorama, half of it, a quarter of it: `look` must not skip pixels, or thin lines break up."""
+    out = [panorama]
+    for _ in range(3):
+        out.append(cv2.resize(out[-1], None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA))
+    return out
+
+
+def from_panorama(rng, panorama: list[np.ndarray], room=1.0):
+    """`panorama` comes from `levels`."""
+    per_radian = panorama[0].shape[1] / (2 * math.pi)
+    seen = lambda view: (2 * view.tan_x * per_radian, 2 * view.tan_y * per_radian)  # noqa: E731  In pixels.
+    # A small panorama cannot show what a long lens sees: it would be a blur.
+    longest = min(LENS_RANGE[1], per_radian * g.FILM_DIAGONAL_MM / (1.25 * 0.5 * math.hypot(*g.FRAME)))
+
+    def draw_view():
+        return g.View.from_lens(float(np.exp(rng.uniform(math.log(LENS_RANGE[0]), math.log(longest)))), pick_shape(rng))
+
+    view, another = draw_view(), draw_view()
+    # As soft as another view would have been, or soft pictures would always mean long lenses.
+    width, height = file_size(rng, min(most_pixels(*seen(view)), most_pixels(*seen(another))))
+    skipped = min(seen(view)[0] / width, seen(view)[1] / height)
+    level = min(max(0, int(math.log2(max(1.0, skipped)))), len(panorama) - 1)
     pitch = float(np.clip(rng.normal(-3, 9), -35, 35))
     roll = float(np.clip(rng.normal(0, 1.8), -8, 8))
-    picture = g.look(panorama, view, yaw=rng.uniform(0, 360), pitch=pitch, roll=roll)
+    picture = g.look(panorama[level], view, yaw=rng.uniform(0, 360), pitch=pitch, roll=roll, size=(width, height))
     return picture, answer(view, pitch=pitch, roll=roll, room=room)
 
 
@@ -90,15 +149,16 @@ def from_known_lens(rng, photo, lens_mm, room=1.0):
             room_y = math.degrees(math.atan(taken.tan_y)) - wanted.updown_deg / 2
             if room_x <= 0 or room_y <= 0:
                 continue
+            size = file_size(rng, most_pixels(width * wanted.tan_x / taken.tan_x, height * wanted.tan_y / taken.tan_y))
             picture = g.reframe(photo, taken, wanted, yaw=rng.uniform(-room_x, room_x),
-                                pitch=rng.uniform(-room_y, room_y), roll=rng.normal(0, 1.5))
+                                pitch=rng.uniform(-room_y, room_y), roll=rng.normal(0, 1.5), size=size)
             if picture is not None:
                 return picture, answer(wanted, room=room)
     if choice < 0.9:
         picture, box = crop(rng, photo, smallest=0.55, off_centre=0.12)
         wanted = g.View(taken.tan_x * box[2] / width, taken.tan_y * box[3] / height)
-        return g.squeeze(picture), answer(wanted, room=room)
-    return g.squeeze(photo), answer(taken, room=room)
+        return shrink(rng, picture), answer(wanted, room=room)
+    return shrink(rng, photo), answer(taken, room=room)
 
 
 def from_plain_photo(rng, photo, lens_mm=None, room=1.0):
@@ -111,7 +171,7 @@ def from_plain_photo(rng, photo, lens_mm=None, room=1.0):
     if lens_mm:
         taken = g.View.from_lens(lens_mm, width / height)
         view = g.View(taken.tan_x * box[2] / width, taken.tan_y * box[3] / height)
-    return g.squeeze(picture), answer(view, shape=box[2] / box[3], room=room)
+    return shrink(rng, picture), answer(view, shape=box[2] / box[3], room=room)
 
 
 def crop(rng, photo, smallest, off_centre):
@@ -119,33 +179,15 @@ def crop(rng, photo, smallest, off_centre):
     height, width = photo.shape[:2]
     shape = pick_shape(rng)
     full_w, full_h = min(width, height * shape), min(height, width / shape)
-    scale = rng.uniform(smallest, 1) ** 0.5
-    w, h = max(64, int(full_w * scale)), max(64, int(full_h * scale))
-    w, h = min(w, width), min(h, height)
+    # A small part of a small photo holds too few pixels to show anything.
+    enough = min(1.0, max(0.75 * g.FRAME[0] / full_w, 0.75 * g.FRAME[1] / full_h))
+    scale = max(enough, rng.uniform(smallest, 1) ** 0.5)
+    w, h = min(int(full_w * scale), width), min(int(full_h * scale), height)
     free_x, free_y = (width - w) / 2, (height - h) / 2
     reach_x, reach_y = min(free_x, off_centre * width), min(free_y, off_centre * height)
     x = int(round(free_x + rng.uniform(-reach_x, reach_x)))
     y = int(round(free_y + rng.uniform(-reach_y, reach_y)))
     return photo[y:y + h, x:x + w], (x, y, w, h)
-
-
-def weather(rng, picture):
-    """Softness, noise and compression that say nothing about the lens. `train.recolor` does the rest."""
-    height, width = picture.shape[:2]
-    if rng.random() < 0.5:  # The same softness for every lens, or blur would give the lens away.
-        factor = rng.uniform(1.0, 2.4)
-        across, updown = factor * rng.uniform(0.8, 1.25), factor * rng.uniform(0.8, 1.25)
-        small = cv2.resize(picture, (max(16, int(width / max(1, across))), max(16, int(height / max(1, updown)))),
-                           interpolation=cv2.INTER_AREA)
-        picture = cv2.resize(small, (width, height), interpolation=cv2.INTER_LINEAR)
-    if rng.random() < 0.3:
-        cv2.setRNGSeed(int(rng.integers(2 ** 31)))
-        noise = cv2.randn(np.empty(picture.shape, np.int16), (0, 0, 0), (rng.uniform(1, 9),) * 3)
-        picture = cv2.add(picture, noise, dtype=cv2.CV_8U)
-    if rng.random() < 0.4:
-        _, packed = cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(35, 95))])
-        picture = cv2.imdecode(packed, cv2.IMREAD_COLOR)
-    return picture
 
 
 def flip(rng, picture, values):
@@ -178,7 +220,7 @@ class PanoramaPool:
         self.uses = 0
 
     def _open(self, i):
-        return load(self.paths[i]), self.paths[i]
+        return levels(load(self.paths[i])), self.paths[i]
 
     def draw(self, rng):
         self.uses += 1
@@ -188,7 +230,7 @@ class PanoramaPool:
 
 
 def batches(makers, shares, batch, seed=0):
-    """An endless stream of worn, mixed pictures with their answers."""
+    """An endless stream of mixed pictures with their answers."""
     rng = np.random.default_rng(seed)
     names = [n for n in shares if n in makers and shares[n] > 0]
     weights = np.array([shares[n] for n in names], float)
@@ -196,7 +238,7 @@ def batches(makers, shares, batch, seed=0):
         pictures, values, known = [], [], []
         for name in rng.choice(names, batch, p=weights / weights.sum()):
             picture, (v, k) = makers[name](rng)
-            picture, v = flip(rng, weather(rng, picture), v)
+            picture, v = flip(rng, save(rng, picture), v)
             pictures.append(picture)
             values.append(v)
             known.append(k)
