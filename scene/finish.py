@@ -21,6 +21,7 @@ QUALITY = {"far": 96, "walls": 92}  # Large plain walls show the blocks of a sma
 FOLDED = ("bed", "things")  # Cloth that lies inside the bed frame gets no light and would peep out as black marks.
 BURIED = 0.02
 WALL = 0.54  # The headboard hides the rest of the far wall, so no light was worked out there.
+WALL_SHAPE = 2.9 / 2.5  # Width and height in room.py. The bake is square, whatever the shape of the wall.
 WALL_WIDTH = 1600
 
 
@@ -50,7 +51,7 @@ def main(source: pathlib.Path, target: pathlib.Path):
 def save_wall(path, picture):
     """The free upper part of the far wall. Made larger here, where shades are not yet in whole steps."""
     free = picture[: round(len(picture) * WALL)]
-    large = cv2.resize(free, (WALL_WIDTH, round(WALL_WIDTH * len(free) / free.shape[1])), interpolation=cv2.INTER_CUBIC)
+    large = cv2.resize(free, (WALL_WIDTH, round(WALL_WIDTH * WALL / WALL_SHAPE)), interpolation=cv2.INTER_CUBIC)
     grain = np.random.default_rng(2).normal(0, 0.6, (*large.shape[:2], 1)).astype(np.float32)
     shades = (large.clip(0, 1) * 255 + grain).clip(0, 255).round().astype(np.uint8)
     Image.fromarray(shades).save(path, quality=92, method=6)
