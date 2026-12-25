@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Farwall: is this room smaller than it looks?</title>
+  <meta name="description" content="A wide lens makes a small room look deep. Farwall reads the lens, and any sideways stretch, from the photo itself. The photo never leaves your device.">
+  <meta name="theme-color" content="#E2DCEC">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <meta property="og:title" content="Farwall: is this room smaller than it looks?">
+  <meta property="og:description" content="Read the lens behind a room photo, on your own device.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./stills/share.jpg">
+  <script>
+    // Before the first paint: with 3D the page is a stage, without it a plain article with pictures.
+    if ('WebGL2RenderingContext' in window && !/[?&]still/.test(location.search)) document.documentElement.classList.add('live');
+  </script>
+  <script type="module" src="/src/landing/main.ts"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <svg class="marks" aria-hidden="true"></svg>
+  <div class="tags" aria-hidden="true"><span class="tag" data-tag="room"></span><span class="tag" data-tag="bed"></span><span class="tag" data-tag="pull"></span></div>
+
+  <header class="top">
+    <a class="brand" href="./" aria-label="Farwall, home">
+      <svg class="logo" viewBox="0 0 34 26" aria-hidden="true"><path d="M1.5 1.5h31v23h-31zl31 23m0-23-31 23"/><path class="logo-wall" d="M11 8.5h12v9H11z"/></svg>
+      <span>Farwall</span>
+    </a>
+    <nav aria-label="Page">
+      <a href="#set">How it works</a>
+      <a href="#proof">Results</a>
+      <a class="button button-ink" href="./check/">Check a photo</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="chapter" id="wall">
+      <div class="stage stage-wall">
+        <h1 class="sign"><span>Is this room </span><span>smaller than </span><span>it looks?</span></h1>
+        <div class="photo" data-box="print"><img src="./stills/wall.webp" alt="A hotel room with a marigold far wall, a plum headboard and a white bed, seen from the foot of the bed." width="1600" height="1346" fetchpriority="high"></div>
+        <p class="lead" data-lens-words>26 mm, a phone's main camera. The room looks as deep as it usually does.</p>
+        <div class="lens" data-box="barrel">
+          <input type="range" min="13" max="35" step="1" value="26" aria-label="Lens of the photo above">
+        </div>
+        <div class="start">
+          <p>Farwall reads the lens from the photo alone. It also notices when a photo was stretched.</p>
+          <a class="button button-main" href="./check/">Check a photo</a>
+          <p class="note">Your photo stays on your device.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="set">
+      <div class="stage stage-set">
+        <div class="words">
+          <h2>The wall never moved. Only the lens did.</h2>
+          <p>This room is 3.4 m deep, and it stays that way. A phone's 0.5x camera takes in more of the sides, so everything far away gets smaller. Nobody edited the photo.</p>
+        </div>
+        <div class="slot slot-print"><div class="photo" data-box="print"><img src="./stills/wide.webp" alt="The same room through a 0.5x lens: the far wall looks twice as far away." width="800" height="600" loading="lazy"></div></div>
+        <div class="slot slot-lens"><div data-box="barrel"></div></div>
+        <div class="set" data-box="set"><img src="./stills/set.webp" alt="The room as a film set, open at the top and on one side, with a phone on a tripod at the foot of the bed." width="1200" height="900" loading="lazy"></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="rooms">
+      <div class="stage stage-set">
+        <div class="words">
+          <h2>One photo. Two rooms.</h2>
+          <p>Make the room twice as long and the lens twice as long, and the photo stays exactly the same. No line in it can say which room is real. The bed can. Nobody sells a four-metre bed.</p>
+        </div>
+        <div class="slot slot-print"><div class="photo" data-box="print"><img src="./stills/wide.webp" alt="The photo, unchanged." width="800" height="600" loading="lazy"></div></div>
+        <div class="slot slot-lens"><div data-box="barrel"></div></div>
+        <div class="set" data-box="set"><img src="./stills/long.webp" alt="The set pulled to twice its length. The bed is now four metres long." width="1200" height="900" loading="lazy"></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="pull">
+      <div class="stage stage-pull">
+        <div class="words">
+          <h2>A fifth wider. Every line still straight.</h2>
+          <p>Stretch the file sideways and the walls stay straight, so a tool that checks lines sees nothing wrong. The pillows give it away. The outlines show how wide they were.</p>
+        </div>
+        <div class="slot slot-pull"><div class="photo" data-box="print"><img src="./stills/pull.webp" alt="A caliper holds the stretched photo. Its scale reads 1.2." width="1200" height="800" loading="lazy"></div></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="read">
+      <div class="stage stage-read">
+        <div class="words">
+          <h2>It reads the furniture, not the file.</h2>
+          <p>Every photo is squeezed into one small frame, so the file's own shape cannot give anything away. The model looks at the whole photo, then again at seven parts of it. Only then is its answer compared with the file.</p>
+          <dl class="answers" data-answers>
+            <div><dt>Lens</dt><dd data-answer="lens"></dd></div>
+            <div><dt>Shape when taken</dt><dd data-answer="shape"></dd></div>
+            <div><dt>Shape of the file</dt><dd data-answer="file"></dd></div>
+            <div class="sum"><dt>Stretched</dt><dd data-answer="stretch"></dd></div>
+          </dl>
+        </div>
+        <div class="slot slot-frame"><div class="photo" data-box="print"><img src="./stills/frame.webp" alt="The stretched photo squeezed into the frame the model sees." width="800" height="622" loading="lazy"></div></div>
+        <div class="slot slot-dial"><div data-box="barrel"></div></div>
+      </div>
+    </section>
+
+    <section class="chapter flow" id="proof">
+      <div class="stage-dial" data-dial><div data-box="barrel"></div></div>
+      <div class="results" data-results></div>
+    </section>
+
+    <section class="chapter" id="close">
+      <div class="stage stage-close">
+        <div class="photo" data-box="print"><img src="./stills/close.webp" alt="" width="1440" height="900" loading="lazy"></div>
+        <div class="words">
+          <h2>Now try it on a room you know.</h2>
+          <a class="button button-ink button-big" href="./check/">Check a photo</a>
+          <p class="note">Works on your phone too. The photo is never uploaded.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="end" data-end>
+    <div>
+      <h3>What it cannot tell you</h3>
+      <p>The size of a room in metres. One photo does not hold it. Farwall says how the lens changes what you see, with a range, and says so when it is not sure.</p>
+      <p>A wide lens is not a lie. In a small room it is often the only way to get the bed and the door into one picture.</p>
+    </div>
+    <div>
+      <h3>How it was made</h3>
+      <p>The model learned from openly licensed photos and 360° pictures of rooms. The room on this page was modelled for it. Nothing here was drawn by an image generator.</p>
+    </div>
+  </footer>
+</body>
+</html>

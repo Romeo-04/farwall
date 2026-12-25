@@ -1,0 +1,42 @@
+/* Every value a component may use. The 3D reads the colours from here too. */
+:root {
+  color-scheme: light;
+
+  --paper: oklch(0.905 0.017 300);
+  --sheet: oklch(0.968 0.008 300);
+  --print: #fdfcfe;
+  --ink: oklch(0.24 0.06 305);
+  --ink-soft: oklch(0.41 0.05 303);
+  --line: oklch(0.79 0.03 300);
+  --plum: #4a2a5c;
+  --marigold: #f2a516;
+  --marigold-lit: #ffbe2e;
+  --alarm: oklch(0.47 0.15 28);
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --s8: 32px;
+  --s12: 48px;
+  --s16: 64px;
+  --s24: 96px;
+  --edge: clamp(20px, 4.4vw, 72px);
+
+  --font: 'Science Gothic Variable', 'Science Gothic', system-ui, sans-serif;
+  --text-note: 0.8125rem;
+  --text-small: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-lead: 1.3125rem;
+  --text-title: clamp(1.75rem, 1.05rem + 2.1vw, 2.875rem);
+  --weight: 400;
+  --weight-strong: 620;
+  --weight-loud: 760;
+
+  --radius: 6px;
+  --lift: 0 1px 2px rgb(42 24 54 / 0.12), 0 14px 36px -8px rgb(42 24 54 / 0.32);
+  --quick: 160ms;
+  --slow: 520ms;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
