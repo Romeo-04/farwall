@@ -1,0 +1,89 @@
+"""Are the answers on the training sheet true?
+
+The test world is a 360 degree picture whose pixels hold their own direction in space. Any picture
+made from it carries enough to work out which camera took it, without trusting the code under test.
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from farwall import data, geometry as g
+
+
+def direction_panorama(height=400):
+    lon = np.radians((np.arange(2 * height) + 0.5) / (2 * height) * 360 - 180)[None, :]
+    lat = np.radians((np.arange(height) + 0.5) / height * 180 - 90)[:, None]
+    rays = np.broadcast_arrays(np.cos(lat) * np.sin(lon), np.sin(lat) + 0 * lon, np.cos(lat) * np.cos(lon))
+    return np.stack(rays, -1).astype(np.float32)
+
+
+def camera_from(picture):
+    """Solve for the camera: direction ~ H (u, v, 1), and H^T H depends on the lens alone."""
+    height, width = picture.shape[:2]
+    rows, columns = np.meshgrid(np.linspace(8, height - 9, 9).astype(int),
+                                np.linspace(8, width - 9, 9).astype(int), indexing="ij")
+    lines = []
+    for r, c in zip(rows.ravel(), columns.ravel()):
+        p = np.array([(c + 0.5) / width * 2 - 1, (r + 0.5) / height * 2 - 1, 1])
+        x, y, z = picture[r, c] / np.linalg.norm(picture[r, c])
+        lines += [np.r_[0 * p, -z * p, y * p], np.r_[z * p, 0 * p, -x * p]]
+    h = np.linalg.svd(np.array(lines))[2][-1].reshape(3, 3)
+    # H^T H = K^-T K^-1 up to scale, and its Cholesky factor is K^-1.
+    inverse = np.linalg.cholesky(h.T @ h).T
+    inverse /= inverse[2, 2]
+    return g.View(abs(inverse[0, 0]), abs(inverse[1, 1]))
+
+
+def check(picture, values, known, lens_known=True):
+    camera = camera_from(picture)
+    assert math.exp(values[1]) == pytest.approx(camera.true_shape, rel=0.01)
+    assert known[1] == 1 and known[0] == lens_known
+    if lens_known:
+        assert math.exp(values[0] + data.LENS_CENTRE) == pytest.approx(camera.lens_mm, rel=0.01)
+
+
+@pytest.fixture(scope="module")
+def world():
+    return direction_panorama()
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_views_of_a_panorama_carry_the_true_lens_and_shape(world, seed):
+    picture, (values, known) = data.from_panorama(np.random.default_rng(seed), world)
+    check(picture, values, known)
+
+
+@pytest.mark.parametrize("seed", range(24))
+def test_photos_with_a_known_lens_keep_true_answers_when_cut_or_reframed(world, seed):
+    rng = np.random.default_rng(seed)
+    lens, shape = float(rng.uniform(13, 28)), float(rng.choice([4 / 3, 1.5, 0.75]))
+    size = (900, round(900 / shape)) if shape > 1 else (round(900 * shape), 900)
+    photo = g.look(world, g.View.from_lens(lens, shape), yaw=30, pitch=-5, size=size)
+    picture, (values, known) = data.from_known_lens(rng, photo, lens)
+    check(picture, values, known)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_plain_photos_teach_the_shape_and_admit_the_lens_is_unknown(world, seed):
+    rng = np.random.default_rng(seed)
+    photo = g.look(world, g.View.from_lens(24, 1.5), size=(900, 600))
+    picture, (values, known) = data.from_plain_photo(rng, photo)
+    check(picture, values, known, lens_known=False)
+
+
+def test_a_flip_reverses_the_lean_and_nothing_else():
+    picture = np.arange(24).reshape(2, 4, 3)
+    values = np.array([1, 2, 3, 4, 1], np.float32)
+    always = type("Rng", (), {"random": lambda self: 0.0})()
+    flipped, after = data.flip(always, picture, values)
+    np.testing.assert_array_equal(flipped, picture[:, ::-1])
+    np.testing.assert_array_equal(after, [1, 2, 3, -4, 1])
+
+
+def test_one_photographer_never_lands_in_two_splits():
+    names = [f"person {i}" for i in range(3000)]
+    share = np.mean([data.split_of(n) == "test" for n in names])
+    assert share == pytest.approx(0.24, abs=0.03)
+    assert all(data.split_of(n) == data.split_of(n) for n in names)
