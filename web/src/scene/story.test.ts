@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { viewFromLens } from '../lib/geometry.ts';
-import { CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, poseAt, poseOf, timeAt, wallOf } from './story.ts';
+import { CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, timeAt, wallOf } from './story.ts';
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const layout: Layout = {
@@ -30,6 +30,12 @@ describe('the story', () => {
     };
     expect(poseOf('rooms', 1, 26, layout).depth).toBeCloseTo(2);
     for (const t of [0.3, 0.5, 1]) photo(t).forEach((value, i) => expect(value).toBeCloseTo(photo(0)[i], 9));
+  });
+
+  it('shows the same two rooms in the small model', () => {
+    const screen = { width: 500, height: 320 }, end = poseOf('rooms', 1, 26, layout);
+    expect(modelOf(2, 26, screen)).toMatchObject({ lens: 26, depth: 2, shot: end.shot, set: box(0, 0, 500, 320), roomLine: 1 });
+    expect(modelOf(1, 13, screen).shot).toEqual(poseOf('rooms', 0, 26, layout).shot);
   });
 
   it('pulls the photo 20% wider and leaves its height alone', () => {

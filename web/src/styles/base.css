@@ -17,6 +17,7 @@ body { margin: 0; min-height: 100svh; }
 h1, h2, h3, p, dl, dd, ul, ol, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 img, svg, canvas { display: block; max-width: 100%; }
+[hidden] { display: none !important; }
 h2 {
   font-size: var(--text-title);
   font-weight: var(--weight-strong);
@@ -107,6 +108,11 @@ a:hover { text-decoration-thickness: 2px; }
 @media (max-width: 760px) {
   .top nav a:not(.button) { display: none; }
   .top .button { padding-inline: var(--s4); }
+}
+@media (max-width: 360px) {
+  .top { gap: var(--s2); }
+  .brand { gap: var(--s2); font-size: var(--text-body); }
+  .top .button { padding-inline: var(--s3); }
 }
 @media print {
   .top nav, canvas { display: none; }

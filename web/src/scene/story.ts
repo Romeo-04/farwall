@@ -117,6 +117,18 @@ const SHOTS = {
   long: { from: [7.6, 6.8, 6.4], to: [0.1, 0.5, -3.1], focal: 50 },
 } satisfies Record<string, Shot>;
 
+/** The camera steps back as the room gets deeper, so the whole set stays in the picture. */
+function shotOf(depth: number): Shot {
+  const { above, long } = SHOTS, grown = Math.log2(depth);
+  return { from: mixPoint(above.from, long.from, grown), to: mixPoint(above.to, long.to, grown), focal: mixRatio(above.focal, long.focal, grown) };
+}
+
+/** The open set alone on a screen, built `depth` times as deep and photographed with this lens. The checker shows it beside a reading. */
+export function modelOf(depth: number, lens: number, screen: Pick<Box, 'width' | 'height'>): Pose {
+  const layout: Layout = { ...screen, chapters: [], reading: { lens, low: lens, high: lens } };
+  return { ...poseOf('rooms', 1, lens, layout), lens, depth, shot: shotOf(depth), bedLine: 0 };
+}
+
 /** The box, trimmed to a shape and kept in the middle. */
 export function fit(box: Box, shape: number): Box {
   const width = Math.min(box.width, box.height * shape), height = width / shape;
@@ -142,10 +154,8 @@ export function poseOf(chapter: Chapter, t: number, lens: number, layout: Layout
     case 'set': // The set is open. The lens turns to its widest, and only the photo changes.
       return { ...base, ...at(mixRatio(lens, WIDEST, during(t, 0.25, 0.8))), print: fit(print, PHONE_SHAPE), roomLine: during(t, 0.02, 0.2) };
     case 'rooms': { // The room grows, the lens grows with it, and the photo does not change.
-      const grown = during(t, 0.12, 0.72);
-      const shot = { from: mixPoint(SHOTS.above.from, SHOTS.long.from, grown), to: mixPoint(SHOTS.above.to, SHOTS.long.to, grown),
-        focal: mixRatio(SHOTS.above.focal, SHOTS.long.focal, grown) };
-      return { ...base, ...at(WIDEST * 2 ** grown), print: fit(print, PHONE_SHAPE), depth: 2 ** grown, shot, roomLine: 1, bedLine: during(t, 0, 0.12) };
+      const depth = 2 ** during(t, 0.12, 0.72);
+      return { ...base, ...at(WIDEST * depth), print: fit(print, PHONE_SHAPE), depth, shot: shotOf(depth), roomLine: 1, bedLine: during(t, 0, 0.12) };
     }
     case 'pull': { // Room for the pulled photo, whose height stays the same.
       const pulled = fit(print, PHONE_SHAPE * PULLED);

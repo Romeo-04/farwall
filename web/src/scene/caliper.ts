@@ -10,6 +10,8 @@ import type { Box } from './story.ts';
 
 /** What is engraved on the beam: 1.0 lies `trueWidth` from the fixed jaw, the marks run from `from` to `to`, the steel to `end`. */
 export interface Rule { trueWidth: number; from: number; to: number; end: number }
+/** The height of the numbers. Where the whole tool is small they have to be larger to stay readable. */
+const NUMBERS = 10.5;
 /** For a 4:3 photo that is 300 units tall and is pulled to 1.2. */
 export const PULL_RULE: Rule = { trueWidth: 400, from: 1, to: 1.2, end: 590 };
 /** How far the tool reaches past the photo: the fixed jaw to the left, the slider to the right. */
@@ -48,7 +50,7 @@ export class Caliper {
   }
 
   /** Makes a new beam with this scale on it. */
-  rule({ trueWidth, from, to, end }: Rule) {
+  rule({ trueWidth, from, to, end }: Rule, numbers = NUMBERS) {
     for (const part of [...this.beam.children] as Mesh<BoxGeometry, Material | Material[]>[]) {
       part.geometry.dispose();
       const face = Array.isArray(part.material) ? part.material[4] as MeshStandardMaterial : undefined;
@@ -57,16 +59,20 @@ export class Caliper {
       part.removeFromParent();
     }
     const { steel } = this, start = from * trueWidth - 40, wide = Math.min(to * trueWidth + 40, end - 4) - start, tall = BEAM.high - BEAM.low - 4;
+    // On a small photo the marks move together: every other number goes, then the finest marks.
+    const every = trueWidth * 0.1 > numbers * 2.4 ? 10 : 20, finest = trueWidth * 0.01 > numbers * 0.2 ? 1 : 5;
     const scale = new MeshStandardMaterial().copy(steel);
     scale.metalness = 0.85;
     scale.map = engraving(wide, tall, 10, '#ffffff', (pen) => {
       pen.fillStyle = ENGRAVED;
       pen.textAlign = 'center';
-      pen.font = `680 10.5px ${this.look.font}`;
+      pen.font = `680 ${numbers}px ${this.look.font}`;
       for (let step = Math.round(from * 100); step <= Math.round(to * 100); step++) {
+        if (step % finest) continue;
         const long = step % 5 === 0, at = (step / 100) * trueWidth - start;
         pen.fillRect(at - (long ? 0.6 : 0.4), tall - (long ? 10.5 : 6.5), long ? 1.2 : 0.8, long ? 10.5 : 6.5);
-        if (step % 10 === 0) pen.fillText((step / 100).toFixed(1), at, 12.4);
+        const below = (tall - 10.5) / 2 + numbers * 0.35;
+        if (step % every === 0 && at + numbers < wide) pen.fillText((step / 100).toFixed(1), at, below); // None is cut in half at the end.
       }
     });
     const face = new Mesh(new BoxGeometry(wide, tall, 0.4), [steel, steel, steel, steel, scale, steel]);

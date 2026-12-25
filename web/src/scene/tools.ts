@@ -28,7 +28,7 @@ export class Tools {
   resize(width: number) { this.lamp.position.set(width * 0.66, 60, 900); }
 
   /** Gives the caliper another scale. */
-  rule(rule: Rule) { this.caliper.rule(rule); }
+  rule(rule: Rule, numbers?: number) { this.caliper.rule(rule, numbers); }
 
   /** `unit` is how many pixels one unit of the caliper takes. */
   draw(page: OrthographicCamera, { print, border, barrel, ring, range, caliper }: Hands, unit: number) {

@@ -58,10 +58,10 @@ export function metals(look: Look, shine: Texture): Metals {
   };
 }
 
-/** A strip of metal with things engraved in it. `draw` paints on a canvas whose units are the ones you ask for. */
 /** Near black, because the light on the metal is several times brighter than white. */
 export const ENGRAVED = '#07030c';
 
+/** A strip of metal with things engraved in it. `draw` paints on a canvas whose units are the ones you ask for. */
 export function engraving(width: number, height: number, density: number, base: string, draw: (pen: CanvasRenderingContext2D) => void): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = Math.min(4096, Math.round(width * density));

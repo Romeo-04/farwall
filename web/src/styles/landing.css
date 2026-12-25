@@ -245,3 +245,5 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 @media (min-width: 900px) {
   .end { grid-template-columns: 1fr 1fr; }
 }
+/* Too narrow for the name and the button: the mark stays. */
+@media (max-width: 350px) { .top:not(.over-photo) .brand span { display: none; } }

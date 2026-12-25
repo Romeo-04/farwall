@@ -9,6 +9,7 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2023',
+    rollupOptions: { input: { home: here('index.html'), check: here('check/index.html') } },
   },
   worker: { format: 'es' },
   // How much there is to load, for the progress shown on the page.
