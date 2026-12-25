@@ -28,6 +28,7 @@ from .train import answers
 
 SHARE = 0.8  # A stated range should hold the truth this often.
 ROOMS_KEPT = 0.95  # The share of real rooms that must not be called "not a room".
+FALSE_ALARMS = 0.05  # The share of untouched photos that may be called stretched, and the same for squeezed.
 
 
 class SideBySide(nn.Module):
@@ -69,12 +70,18 @@ def halve(graph: onnx.GraphProto):
 
 
 def fit(ask, root, lists) -> dict:
-    """How wide the ranges must be, and how sure "this is a room" must be. Uses validation photos only."""
+    """How wide the ranges must be, and how sure a verdict must be. Uses validation photos only.
+
+    A verdict looks at log(stretch) divided by the spread the model gave for that photo.
+    """
     _, (lens, lens_spread), (off, shape_spread), _ = exam.Validation(root, lists).errors(ask)
     looks = exam.look_at_all(ask, (exam.photo_of(root, r) for r in lists["val"] + lists["plain_val"]))
     rooms = [r.room for r in exam.readings(looks)]
+    untouched = off[1.0] / shape_spread[:len(off[1.0])]
     return dict(range=dict(share=SHARE, lens=metrics.range_factor(lens, lens_spread, SHARE),
                            shape=metrics.range_factor(np.concatenate(list(off.values())), shape_spread, SHARE)),
+                verdict=dict(false_alarms=FALSE_ALARMS, wider=float(np.quantile(untouched, 1 - FALSE_ALARMS)),
+                             narrower=float(np.quantile(untouched, FALSE_ALARMS))),
                 room_at_least=float(np.quantile(rooms, 1 - ROOMS_KEPT)))
 
 
