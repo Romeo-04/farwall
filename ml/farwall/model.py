@@ -25,6 +25,7 @@ class Reader(nn.Module):
         super().__init__()
         self.settings = dict(backbone=backbone, width=width, hidden=hidden)
         self.eyes = timm.create_model(backbone, pretrained=pretrained, num_classes=0, global_pool="")
+        self.eyes.conv_head = self.eyes.norm_head = nn.Identity()  # A million numbers that only name objects.
         with torch.no_grad():
             grid = self.eyes.eval().forward_features(torch.zeros(1, 3, FRAME[1], FRAME[0]))
         channels, rows, columns = grid.shape[1:]
