@@ -1,10 +1,12 @@
 """Download openly licensed photos of rooms from Open Images (CC BY 2.0).
 
 These files carry no lens data. They teach the model what an untouched room looks like, which is the
-"true shape" half of the answer.
+"true shape" half of the answer. With --not-rooms it downloads everything else, which teaches the model
+to say "this is not a room".
 
     python fetch_open_images.py OUT_DIR --count          # only count the candidates
     python fetch_open_images.py OUT_DIR --limit 6000     # download, resumes where it stopped
+    python fetch_open_images.py OUT_DIR --not-rooms --limit 2000
 """
 
 import argparse
@@ -44,7 +46,7 @@ def stream_csv(path):
         yield from csv.reader(io.TextIOWrapper(response, encoding="utf-8", newline=""))
 
 
-def find_candidates():
+def find_candidates(not_rooms=False):
     names = {row[0]: row[1] for row in stream_csv("v7/oidv7-class-descriptions.csv")}
     wanted = {mid: name for mid, name in names.items() if name in ROOM_LABELS}
     missing = ROOM_LABELS - set(wanted.values())
@@ -65,12 +67,12 @@ def find_candidates():
               ("ImageID", "OriginalLandingURL", "License", "Author", "Title", "Rotation")}
         for row in rows:
             image_id = row[at["ImageID"]]
-            if image_id in confirmed and row[at["Rotation"]] in ("", "0", "0.0"):
+            if (image_id in confirmed) != not_rooms and row[at["Rotation"]] in ("", "0", "0.0"):
                 found[image_id] = {
-                    "id": image_id, "split": split, "labels": sorted(confirmed[image_id]),
+                    "id": image_id, "split": split, "labels": sorted(confirmed.get(image_id, ())),
                     "page": row[at["OriginalLandingURL"]], "license": row[at["License"]],
                     "author": row[at["Author"]], "title": row[at["Title"]],
-                }
+                } | ({"other": True} if not_rooms else {})
     return found
 
 
@@ -94,11 +96,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("--count", action="store_true")
+    parser.add_argument("--not-rooms", action="store_true", help="photos where nobody confirmed a room label")
     parser.add_argument("--limit", type=int, default=6000)
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
 
-    found = find_candidates()
+    found = find_candidates(args.not_rooms)
     tally = collections.Counter(label for row in found.values() for label in row["labels"])
     print(len(found), "candidates", dict(tally.most_common()))
     if args.count:
