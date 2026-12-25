@@ -81,6 +81,10 @@ def copy_size(width: int, height: int) -> tuple[int, int]:
     return max(1, whole(width * share)), max(1, whole(height * share))
 
 
+def copy_of(photo: np.ndarray) -> np.ndarray:
+    return g.squeeze(photo, copy_size(photo.shape[1], photo.shape[0]))
+
+
 def pixels(part: Part, width: int, height: int) -> tuple[int, int, int, int]:
     """The part of a photo of this size as x, y, width and height in whole pixels."""
     w, h = max(1, whole(width * part.width)), max(1, whole(height * part.height))
@@ -148,7 +152,7 @@ class Looks:
 
 def look_twice(ask, photos) -> list[Looks]:
     """`ask` takes a stack of squeezed pictures and returns one row of `model.OUTPUTS` for each."""
-    photos = [g.squeeze(photo, copy_size(photo.shape[1], photo.shape[0])) for photo in photos]
+    photos = [copy_of(photo) for photo in photos]
     whole_ones = [g.squeeze(photo) for photo in photos]
     first = ask(np.stack([view for picture in whole_ones for view in (picture, picture[:, ::-1])])).reshape(len(photos), 2, -1)
     parts = [natural_parts(math.exp(average(rows[:, 1], rows[:, 6])[0])) for rows in first]

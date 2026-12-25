@@ -134,3 +134,21 @@ class Validation:
                     shape_lean=lean["slope"], shape_miss=float(np.median(np.abs(shape))),
                     lens_cover=metrics.coverage(lens, metrics.half_width(lens_spread, 0.8)),
                     shape_cover=metrics.coverage(shape, metrics.half_width(shape_spread, 0.8)))
+
+    def grade_parts(self, ask, group=24) -> dict:
+        """For a reader of nothing but shapes, which has no first look.
+
+        It sees the parts that would look natural if the file was untouched, and must notice when they do not.
+        """
+        whole, middle = {}, {}
+        for stretch in (1.0, 1.2):
+            rows = []
+            for i in range(0, len(self.pairs), group):
+                files = [reading.copy_of(stretched(photo_of(self.root, r), number_of(r), stretch)) for r in self.pairs[i:i + group]]
+                rows.append(ask(np.stack([reading.cut(f, part) for f in files for part in reading.natural_parts(f.shape[1] / f.shape[0])])))
+            rows = np.concatenate(rows).reshape(len(self.pairs), len(reading.PLACES), -1)
+            whole[stretch] = [reading.average(mine[:, 0], mine[:, 1])[0] for mine in rows]
+            middle[stretch] = rows[:, 0, 0]
+        # A widened room looks narrower than it should: its true shape reads low.
+        ranks = [metrics.ranking(np.negative(read[1.2]), np.negative(read[1.0])) for read in (whole, middle)]
+        return dict(score=1 - ranks[0], stretch_rank=ranks[0], stretch_rank_middle=ranks[1])

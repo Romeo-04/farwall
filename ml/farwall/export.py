@@ -25,7 +25,7 @@ from torch import nn
 
 from . import data, exam, geometry as g, metrics, reading, served, sources
 from .model import OUTPUTS, Reader
-from .train import answers
+from .train import answers, open_kept
 
 SHARE = 0.8  # A stated range should hold the truth this often.
 ROOMS_KEPT = 0.95  # The share of real rooms that must not be called "not a room".
@@ -115,9 +115,7 @@ def main():
     parser.add_argument("--run", type=pathlib.Path, required=True)
     args = parser.parse_args()
 
-    kept = torch.load(args.run / "best.pt", map_location="cpu", weights_only=True)
-    reader = Reader(**kept["settings"], pretrained=False)
-    reader.load_state_dict(kept["weights"])
+    reader, kept = open_kept(Reader, args.run / "best.pt")
     file = to_onnx(reader)
     ask, lists = served.open_model(file), sources.gather(args.data)
     photos = np.stack([g.squeeze(exam.photo_of(args.data, r)) for r in lists["val"]])
@@ -125,7 +123,8 @@ def main():
 
     about = dict(file="farwall.onnx", bytes=len(file), sha256=hashlib.sha256(file).hexdigest(),
                  frame=g.FRAME, outputs=OUTPUTS, lens_centre_mm=round(float(np.exp(data.LENS_CENTRE)), 6),
-                 **fit(ask, args.data, lists), made_from=dict(run=args.run.name, step=kept["step"], **kept["settings"]))
+                 **fit(ask, args.data, lists),
+                 made_from=dict(run=args.run.name, step=kept["step"], **kept["settings"], **kept.get("notes", {})))
     (served.CONTRACT / about["file"]).write_bytes(file)
     for name, content in (("model.json", about), ("reading-cases.json", examples(ask, args.data, lists, about))):
         (served.CONTRACT / name).write_text(json.dumps(content, indent=1) + "\n", encoding="utf8", newline="\n")

@@ -31,3 +31,21 @@ def test_a_stretched_file_really_is_that_much_wider():
     assert np.abs(file.astype(int) - straight.astype(int)).mean() < 4
     # And the untouched file of the same photo is another picture.
     assert np.abs(exam.stretched(photo, 3, 1.0).astype(int) - straight.astype(int)).mean() > 12
+
+
+def test_a_reader_of_shapes_is_graded_by_the_parts_it_sees(monkeypatch):
+    """Colours that say where in the photo they are let a reader work out the true shape of any part."""
+    across, down = np.meshgrid(np.linspace(0, 255, 960), np.linspace(0, 255, 720))
+    photo = np.dstack([across, down, across]).astype(np.uint8)
+    monkeypatch.setattr(exam, "photo_of", lambda root, row: photo)
+    check = exam.Validation(None, dict(val=[], plain_val=[dict(id=i) for i in range(5)]))
+
+    def perfect(pictures):
+        wide, high = (np.ptp(pictures[..., colour].astype(float), axis=(1, 2)) for colour in (0, 1))
+        return np.stack([np.log(wide * 960 / (high * 720)), np.ones(len(pictures))], 1)
+
+    def blind(pictures):
+        return np.tile([0.25, 1.0], (len(pictures), 1))
+
+    assert check.grade_parts(perfect, group=2) == dict(score=0, stretch_rank=1, stretch_rank_middle=1)
+    assert check.grade_parts(blind) == dict(score=0.5, stretch_rank=0.5, stretch_rank_middle=0.5)
