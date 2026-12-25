@@ -1,0 +1,35 @@
+[
+  {
+    "id": "loft",
+    "width": 1280,
+    "height": 960,
+    "lens": 13,
+    "stretch": 1.0,
+    "room": "Brown Photostudio 02",
+    "author": "Sergej Majboroda",
+    "licence": "CC0",
+    "source": "https://polyhaven.com/a/brown_photostudio_02"
+  },
+  {
+    "id": "table",
+    "width": 960,
+    "height": 1280,
+    "lens": 26,
+    "stretch": 1.0,
+    "room": "Christmas Photo Studio 07",
+    "author": "Sergej Majboroda",
+    "licence": "CC0",
+    "source": "https://polyhaven.com/a/christmas_photo_studio_07"
+  },
+  {
+    "id": "kitchen",
+    "width": 1280,
+    "height": 800,
+    "lens": 26,
+    "stretch": 1.2,
+    "room": "Studio Country Hall",
+    "author": "Sergej Majboroda",
+    "licence": "CC0",
+    "source": "https://polyhaven.com/a/studio_country_hall"
+  }
+]
