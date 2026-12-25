@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import dataclasses
 import hashlib
 import io
 import json
@@ -70,23 +71,27 @@ def halve(graph: onnx.GraphProto):
 
 
 def fit(ask, root, lists) -> dict:
-    """How wide the ranges must be, and how sure a verdict must be. Uses validation photos only.
+    """The lean of the shape, how wide the ranges must be, and how sure a verdict must be. Validation photos only.
 
     A verdict looks at log(stretch) divided by the spread the model gave for that photo.
     """
-    _, (lens, lens_spread), (off, shape_spread), _ = exam.Validation(root, lists).errors(ask)
+    _, (lens, lens_spread), (off, shape_spread), _, lean = exam.Validation(root, lists).errors(ask)
     looks = exam.look_at_all(ask, (exam.photo_of(root, r) for r in lists["val"] + lists["plain_val"]))
-    rooms = [r.room for r in exam.readings(looks)]
+    rooms = [a.room for a in exam.answers(looks)]
     untouched = off[1.0] / shape_spread[:len(off[1.0])]
-    return dict(range=dict(share=SHARE, lens=metrics.range_factor(lens, lens_spread, SHARE),
+    return dict(lean=lean,
+                range=dict(share=SHARE, lens=metrics.range_factor(lens, lens_spread, SHARE),
                            shape=metrics.range_factor(np.concatenate(list(off.values())), shape_spread, SHARE)),
                 verdict=dict(false_alarms=FALSE_ALARMS, wider=float(np.quantile(untouched, 1 - FALSE_ALARMS)),
                              narrower=float(np.quantile(untouched, FALSE_ALARMS))),
                 room_at_least=float(np.quantile(rooms, 1 - ROOMS_KEPT)))
 
 
-def examples(ask, root, lists) -> dict:
-    """Small views into CC0 rooms by Poly Haven, as raw colours, with the reading each must give."""
+def examples(ask, root, lists, about) -> dict:
+    """Small views into CC0 rooms by Poly Haven, as raw colours, with the answer each must give.
+
+    The same answer is then read for a file that is as it should be, one far too wide and one far too narrow.
+    """
     cases = []
     views = (("wide", 13.5, 4 / 3, 118, -4), ("normal", 27, 3 / 2, 40, 2), ("upright", 18, 3 / 4, 250, -8))
     rooms = [p for p in lists["rounds_val"] if p.parent.parent.name == "polyhaven"]
@@ -94,11 +99,14 @@ def examples(ask, root, lists) -> dict:
         size = (160, round(160 / shape)) if shape >= 1 else (round(160 * shape), 160)
         picture = g.look(data.load(path), g.View.from_lens(lens, shape), yaw=yaw, pitch=pitch, size=size)
         rgba = cv2.cvtColor(picture, cv2.COLOR_BGR2RGBA)
+        answer = reading.read(ask, [picture])[0]
+        files = [answer.true_shape * stretch for stretch in (1.0, 1.7, 0.6)]
         cases.append(dict(name=f"{name}, {path.stem}", width=size[0], height=size[1],
-                          rgba=base64.b64encode(rgba.tobytes()).decode(),
-                          reading=vars(reading.read(ask, [picture])[0])))
-    about = "Views into 360 degree rooms from polyhaven.com (CC0). `reading` is what the exported model says in Python."
-    return dict(about=about, cases=cases)
+                          rgba=base64.b64encode(rgba.tobytes()).decode(), answer=vars(answer),
+                          readings=[dict(file_shape=f, **dataclasses.asdict(reading.settle(answer, f, about))) for f in files]))
+    note = ("Views into 360 degree rooms from polyhaven.com (CC0). `answer` is what the exported model says in Python, "
+            "`readings` what the page must make of it for files of three shapes.")
+    return dict(about=note, cases=cases)
 
 
 def main():
@@ -119,7 +127,7 @@ def main():
                  frame=g.FRAME, outputs=OUTPUTS, lens_centre_mm=round(float(np.exp(data.LENS_CENTRE)), 6),
                  **fit(ask, args.data, lists), made_from=dict(run=args.run.name, step=kept["step"], **kept["settings"]))
     (served.CONTRACT / about["file"]).write_bytes(file)
-    for name, content in (("model.json", about), ("reading-cases.json", examples(ask, args.data, lists))):
+    for name, content in (("model.json", about), ("reading-cases.json", examples(ask, args.data, lists, about))):
         (served.CONTRACT / name).write_text(json.dumps(content, indent=1) + "\n", encoding="utf8", newline="\n")
     print(json.dumps(about, indent=1))
 

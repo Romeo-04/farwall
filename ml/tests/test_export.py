@@ -1,5 +1,6 @@
 """The exported file must say the same as the trained model, and be small enough for a web page."""
 
+import dataclasses
 import hashlib
 import json
 
@@ -55,6 +56,13 @@ def test_the_description_belongs_to_the_file():
 def test_the_examples_still_give_the_same_reading():
     import base64
     ask = served.open_model(served.CONTRACT / "farwall.onnx", threads=2)
+    about = json.loads((served.CONTRACT / "model.json").read_text(encoding="utf8"))
     for case in json.loads((served.CONTRACT / "reading-cases.json").read_text(encoding="utf8"))["cases"]:
         rgba = np.frombuffer(base64.b64decode(case["rgba"]), np.uint8).reshape(case["height"], case["width"], 4)
-        assert vars(reading.read(ask, [rgba[..., 2::-1]])[0]) == pytest.approx(case["reading"], rel=1e-3)
+        answer = reading.read(ask, [rgba[..., 2::-1]])[0]
+        assert vars(answer) == pytest.approx(case["answer"], rel=1e-3)
+        for shown in case["readings"]:
+            again = dataclasses.asdict(reading.settle(answer, shown["file_shape"], about))
+            assert again.pop("verdict") == shown["verdict"]
+            for name, value in again.items():
+                assert value == pytest.approx(shown[name], rel=1e-3)

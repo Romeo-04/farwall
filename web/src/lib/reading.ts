@@ -31,9 +31,15 @@ export interface Reading {
 /** Longer than this, or as tall, and it is hardly ever one photo. */
 const PANORAMA = 2.4;
 
+/**
+ * An unsure model stays close to the usual shape. Beside a file that would look like a stretch, so the lean
+ * measured on untouched photos is taken out first. The Python twin is `settle` in ml/farwall/reading.py.
+ */
+const straighten = (shape: number) => Math.exp((Math.log(shape) - model.lean.shift) / model.lean.slope);
+
 export function readingOf(answer: Answer, fileShape: number): Reading {
   const range = (value: number, spread: number): Ranged => ({ value, low: value * Math.exp(-spread), high: value * Math.exp(spread) });
-  const trueShape = range(answer.trueShape, answer.shapeSpread * model.range.shape);
+  const trueShape = range(straighten(answer.trueShape), answer.shapeSpread * model.range.shape);
   const stretch = { value: fileShape / trueShape.value, low: fileShape / trueShape.high, high: fileShape / trueShape.low };
   const untouched = { low: Math.exp(answer.shapeSpread * model.verdict.narrower), high: Math.exp(answer.shapeSpread * model.verdict.wider) };
   return {

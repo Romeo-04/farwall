@@ -24,6 +24,19 @@ def test_miss_of_ten_percent():
     assert m.miss([11], [10])[0] == pytest.approx(0.10)
 
 
+def test_the_lean_is_found_and_taken_out():
+    rng = np.random.default_rng(2)
+    truth = rng.uniform(-0.6, 0.7, 2000)
+    careful = 0.2 + 0.75 * (truth - 0.2) + rng.normal(0, 0.05, 2000)
+    lean = m.lean(truth, careful)
+    assert lean["slope"] == pytest.approx(0.75, abs=0.01)
+    upright = m.straighten(careful, lean)
+    assert np.polyfit(truth, upright, 1) == pytest.approx([1, 0], abs=1e-6)
+    # Left in, a long photo looks stretched and a tall one squeezed though nobody touched them.
+    assert np.corrcoef(truth, truth - careful)[0, 1] > 0.7
+    assert abs(np.corrcoef(truth, truth - upright)[0, 1]) < 1e-6
+
+
 def test_range_factor_makes_the_stated_share_hold_the_truth():
     rng = np.random.default_rng(1)
     spread = np.full(4000, 0.1)

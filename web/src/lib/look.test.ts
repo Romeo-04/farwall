@@ -10,11 +10,11 @@ describe('two looks at one photo, as in training', () => {
     });
     it(`makes the same reading for ${c.width} x ${c.height}`, () => {
       const { lens, lensSpread, trueShape, shapeSpread, room } = combine(c.first, c.second, parts);
-      expect(lens).toBeCloseTo(c.reading.lens_mm, 6);
-      expect(lensSpread).toBeCloseTo(c.reading.lens_spread, 8);
-      expect(trueShape).toBeCloseTo(c.reading.true_shape, 8);
-      expect(shapeSpread).toBeCloseTo(c.reading.shape_spread, 8);
-      expect(room).toBeCloseTo(c.reading.room, 8);
+      expect(lens).toBeCloseTo(c.answer.lens_mm, 6);
+      expect(lensSpread).toBeCloseTo(c.answer.lens_spread, 8);
+      expect(trueShape).toBeCloseTo(c.answer.true_shape, 8);
+      expect(shapeSpread).toBeCloseTo(c.answer.shape_spread, 8);
+      expect(room).toBeCloseTo(c.answer.room, 8);
     });
   }
 

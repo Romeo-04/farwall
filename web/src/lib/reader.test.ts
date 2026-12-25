@@ -16,12 +16,12 @@ describe('the exported model in the browser runtime', () => {
   }, 30_000);
 
   for (const c of shared.cases) {
-    it(`gives the same reading as Python: ${c.name}`, async () => {
+    it(`gives the same answer as Python: ${c.name}`, async () => {
       const data = Uint8ClampedArray.from(atob(c.rgba), (ch) => ch.charCodeAt(0)), looked: unknown[] = [];
       const answer = await lookTwice({ width: c.width, height: c.height, data }, ask, (part) => looked.push(part));
-      expect(Math.abs(answer.lens / c.reading.lens_mm - 1)).toBeLessThan(0.01);
-      expect(Math.abs(answer.trueShape / c.reading.true_shape - 1)).toBeLessThan(0.01);
-      expect(Math.abs(answer.room - c.reading.room)).toBeLessThan(0.01);
+      expect(Math.abs(answer.lens / c.answer.lens_mm - 1)).toBeLessThan(0.01);
+      expect(Math.abs(answer.trueShape / c.answer.true_shape - 1)).toBeLessThan(0.01);
+      expect(Math.abs(answer.room - c.answer.room)).toBeLessThan(0.01);
       expect(looked.length).toBe(8);
       expect(looked[0]).toBe(WHOLE);
     }, 30_000);

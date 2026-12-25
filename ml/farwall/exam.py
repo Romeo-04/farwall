@@ -51,7 +51,7 @@ def look_at_all(ask, photos, group=24) -> list[reading.Looks]:
     return out
 
 
-def readings(looks) -> list[reading.Reading]:
+def answers(looks) -> list[reading.Answer]:
     return [reading.combine(one.first, one.second, one.parts) for one in looks]
 
 
@@ -81,28 +81,36 @@ class Validation:
         self.root, self.rows, self.pairs = root, lists["val"], lists["plain_val"]
 
     def errors(self, ask):
-        """How far off lens and shape are, on a log scale, each with the spread the model gave."""
+        """How far off lens and shape are, on a log scale, each with the spread the model gave.
+
+        The lean of the shape is measured on the untouched photos and taken out of all of them.
+        """
         truth, looks = read_lenses(ask, self.root, self.rows)
-        read = readings(looks)
-        lens = np.log([r.lens_mm for r in read]) - np.log(truth), np.array([r.lens_spread for r in read])
-        off, sure, once = {}, [], {}
+        said = answers(looks)
+        lens = np.log([a.lens_mm for a in said]) - np.log(truth), np.array([a.lens_spread for a in said])
+        true, twice, once, sure = {}, {}, {}, []
         for stretch in (1.0, 1.2):
             shapes, looks = read_stretched(ask, self.root, self.pairs, stretch)
-            read = readings(looks)
-            off[stretch] = np.log(shapes) - np.log([r.true_shape for r in read]) - np.log(stretch)
-            once[stretch] = np.log(shapes) - np.array([one.first[0, 1] for one in looks])
-            sure.append([r.shape_spread for r in read])
-        return truth, lens, (off, np.concatenate(sure)), once
+            said = answers(looks)
+            true[stretch], twice[stretch] = np.log(shapes / stretch), np.log([a.true_shape for a in said])
+            once[stretch] = np.array([one.first[0, 1] for one in looks])
+            sure.append([a.shape_spread for a in said])
+
+        def off(read):
+            lean = metrics.lean(true[1.0], read[1.0])
+            return {stretch: true[stretch] - metrics.straighten(read[stretch], lean) for stretch in true}, lean
+        twice, lean = off(twice)
+        return truth, lens, (twice, np.concatenate(sure)), off(once)[0], lean
 
     def grade(self, ask) -> dict:
-        truth, (lens, lens_spread), (off, shape_spread), once = self.errors(ask)
+        truth, (lens, lens_spread), (off, shape_spread), once, lean = self.errors(ask)
         miss, wide = np.exp(np.abs(lens)) - 1, truth <= 20
         shape = np.concatenate([off[1.0], off[1.2]])
         return dict(lens_miss=float(np.median(miss)), within_25=float((miss <= 0.25).mean()),
                     wide_rank=metrics.ranking(-(lens + np.log(truth))[wide], -(lens + np.log(truth))[~wide]),
                     lens_lean=float(np.median(lens)),
                     stretch_rank=metrics.ranking(off[1.2] + np.log(1.2), off[1.0]),
-                    stretch_rank_once=metrics.ranking(once[1.2], once[1.0]),
-                    shape_miss=float(np.median(np.abs(shape))),
+                    stretch_rank_once=metrics.ranking(once[1.2] + np.log(1.2), once[1.0]),
+                    shape_lean=lean["slope"], shape_miss=float(np.median(np.abs(shape))),
                     lens_cover=metrics.coverage(lens, metrics.half_width(lens_spread, 0.8)),
                     shape_cover=metrics.coverage(shape, metrics.half_width(shape_spread, 0.8)))

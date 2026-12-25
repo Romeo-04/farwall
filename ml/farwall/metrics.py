@@ -21,6 +21,16 @@ def miss(guess, truth) -> np.ndarray:
     return np.exp(np.abs(np.log(np.asarray(guess, float) / np.asarray(truth, float)))) - 1
 
 
+def lean(truth, answer) -> dict:
+    """An unsure reader stays close to the usual answer: it moves by `slope` when the truth moves by 1."""
+    slope, shift = np.polyfit(truth, answer, 1)
+    return dict(slope=float(slope), shift=float(shift))
+
+
+def straighten(answer, lean: dict):
+    return (answer - lean["shift"]) / lean["slope"]
+
+
 def half_width(spread, share: float):
     """Half the width of the range that holds `share` of a Laplace distribution."""
     return np.asarray(spread, float) * -math.log(1 - share)

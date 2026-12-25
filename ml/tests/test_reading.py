@@ -16,7 +16,7 @@ SHARED = json.loads((pathlib.Path(__file__).parents[2] / "contract" / "look-case
 def test_shared_examples(case):
     parts = reading.natural_parts(case["guess"])
     assert [list(reading.pixels(p, case["width"], case["height"])) for p in parts] == case["pixels"]
-    assert vars(reading.combine(case["first"], case["second"], parts)) == pytest.approx(case["reading"])
+    assert vars(reading.combine(case["first"], case["second"], parts)) == pytest.approx(case["answer"])
 
 
 def test_large_photos_are_brought_down_to_the_shared_sizes():
@@ -61,6 +61,34 @@ def test_perfect_answers_give_a_perfect_reading():
     result = reading.combine(*exact(view, parts), parts)
     assert (result.lens_mm, result.true_shape) == pytest.approx((15, 1.42))
     assert result.room == pytest.approx(1 / (1 + math.exp(-3)))
+
+
+ABOUT = dict(lean=dict(slope=0.8, shift=0.05), range=dict(lens=1.5, shape=1.2), room_at_least=0.7,
+             verdict=dict(wider=1.4, narrower=-1.6))
+
+
+def settled(file_shape, true_shape=1.4, spread=0.1, room=0.9):
+    leaning = math.exp(0.05 + 0.8 * math.log(true_shape))
+    return reading.settle(reading.Answer(20.0, 0.1, leaning, spread, room), file_shape, ABOUT)
+
+
+def test_a_reading_takes_the_lean_out_before_it_looks_at_the_file():
+    result = settled(file_shape=1.4 * 1.2)
+    assert result.true_shape.value == pytest.approx(1.4)
+    assert result.stretch.value == pytest.approx(1.2)
+    assert math.log(result.lens.high / 20) == math.log(20 / result.lens.low) == pytest.approx(0.15)
+    # A narrower room means a longer stretch.
+    assert result.stretch.low == pytest.approx(1.4 * 1.2 / result.true_shape.high)
+
+
+@pytest.mark.parametrize("stretch, spread, verdict", [(1.0, 0.1, "natural"), (1.2, 0.1, "wider"), (0.8, 0.1, "narrower"),
+                                                      (1.2, 0.2, "natural"), (1.12, 0.1, "natural")])
+def test_a_verdict_must_be_sure_enough_for_this_photo(stretch, spread, verdict):
+    assert settled(1.4 * stretch, spread=spread).verdict == verdict
+
+
+def test_a_picture_that_is_no_room_is_known():
+    assert settled(1.4).is_room and not settled(1.4, room=0.5).is_room
 
 
 def test_a_sure_answer_counts_for_more_than_an_unsure_one():

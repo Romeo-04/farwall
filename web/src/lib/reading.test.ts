@@ -1,11 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import model from '../../../contract/model.json';
+import shared from '../../../contract/reading-cases.json';
 import type { Answer } from './look.ts';
 import { type Reading, faultWords, lensLine, noteWords, numbersOf, opening, readingOf, stretchHint, stretchWords, truthWords, widerWords } from './reading.ts';
 
-const answer = (changes: Partial<Answer> = {}): Answer => ({ lens: 14, lensSpread: 0.1, trueShape: 1.33, shapeSpread: 0.08, room: 0.98, ...changes });
+/** An answer that reads as `shape` once the lean is out of it. */
+const leaning = (shape: number) => Math.exp(model.lean.shift + model.lean.slope * Math.log(shape));
+const answer = (changes: Partial<Answer> = {}): Answer => ({ lens: 14, lensSpread: 0.1, trueShape: leaning(1.33), shapeSpread: 0.08, room: 0.98, ...changes });
 
 describe('from an answer to a reading', () => {
+  for (const { name, answer: said, readings } of shared.cases) {
+    it(`reads the same as Python for three files of ${name}`, () => {
+      for (const { file_shape, lens, true_shape, stretch, verdict, is_room } of readings) {
+        const read = readingOf({ lens: said.lens_mm, lensSpread: said.lens_spread, trueShape: said.true_shape, shapeSpread: said.shape_spread, room: said.room }, file_shape);
+        for (const [mine, theirs] of [[read.lens, lens], [read.trueShape, true_shape], [read.stretch, stretch]] as const) {
+          for (const edge of ['value', 'low', 'high'] as const) expect(mine[edge]).toBeCloseTo(theirs[edge], 6);
+        }
+        expect([read.verdict, read.doubt !== 'no room']).toEqual([verdict, is_room]);
+      }
+      expect(new Set(readings.map((one) => one.verdict)).size).toBe(3);
+    });
+  }
+
   it('puts each number in the middle of its range, by ratio', () => {
     const { lens, trueShape } = readingOf(answer(), 1.33);
     expect(lens.value).toBe(14);
