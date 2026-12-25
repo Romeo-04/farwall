@@ -4,9 +4,9 @@ import { lensWords } from '../lib/words.ts';
 import { readLook } from '../scene/look.ts';
 import type { Stage } from '../scene/stage.ts';
 import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, clamp, during, ease, mixRatio, poseAt, timeAt, wallOf } from '../scene/story.ts';
+import { type Ring, ringOf } from '../ui/ring.ts';
 import { marksOver } from './marks.ts';
 import { type Page, chapterOf, measure } from './page.ts';
-import { type Ring, ringOf } from './ring.ts';
 
 const root = document.documentElement;
 const find = <T extends HTMLElement>(what: string) => document.querySelector<T>(what)!;
@@ -29,10 +29,15 @@ let running = false, before = 0, touched = false;
 
 function start() {
   if (!root.classList.contains('live')) return;
-  const ring = ringOf(find('.stage-wall .lens'), () => page.layout.chapters[0].barrel!.width / 2, () => calm.matches, (lens) => {
-    touched = true;
-    asked.lens = shown.lens = lens; // Straight to the finger, with no lag.
-    wake();
+  const ring = ringOf(find('.stage-wall .lens'), {
+    radius: () => page.layout.chapters[0].barrel!.width / 2,
+    calm: () => calm.matches,
+    words: lensWords,
+    turned(lens) {
+      touched = true;
+      asked.lens = shown.lens = lens; // Straight to the finger, with no lag.
+      wake();
+    },
   });
   addEventListener('scroll', () => { readScroll(); wake(); }, { passive: true });
   new ResizeObserver(remeasure).observe(document.body);
