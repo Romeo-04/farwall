@@ -20,6 +20,8 @@ NATURAL = g.FRAME[0] / g.FRAME[1]
 # Size, then place across and up-down: 0 is the left or upper edge, 1 the right or lower one.
 PLACES = ((1.0, 0.5, 0.5), (0.62, 0.0, 0.7), (0.62, 1.0, 0.7), (0.62, 0.5, 0.6),
           (0.62, 0.5, 1.0), (0.62, 0.25, 0.3), (0.62, 0.75, 0.3))
+# A photo with a longer side than this is made smaller once, before any look. The rest would only cost time.
+LARGEST = 1024
 
 
 @dataclass(frozen=True)
@@ -50,9 +52,19 @@ def natural_parts(true_shape: float) -> list[Part]:
             for size, x, y in PLACES]
 
 
+def whole(value: float) -> int:
+    """The nearest whole number. Python's own round() goes to even numbers, and the browser's does not."""
+    return math.floor(value + 0.5)
+
+
+def copy_size(width: int, height: int) -> tuple[int, int]:
+    """The size of the copy that both looks use."""
+    share = min(1.0, LARGEST / max(width, height))
+    return max(1, whole(width * share)), max(1, whole(height * share))
+
+
 def pixels(part: Part, width: int, height: int) -> tuple[int, int, int, int]:
     """The part of a photo of this size as x, y, width and height in whole pixels."""
-    whole = lambda value: math.floor(value + 0.5)  # noqa: E731  Python's own round() goes to even numbers.
     w, h = max(1, whole(width * part.width)), max(1, whole(height * part.height))
     return min(whole(width * part.x), width - w), min(whole(height * part.y), height - h), w, h
 
@@ -102,8 +114,9 @@ class Looks:
 
 def look_twice(ask, photos) -> list[Looks]:
     """`ask` takes a stack of squeezed pictures and returns one row of `model.OUTPUTS` for each."""
-    whole = [g.squeeze(photo) for photo in photos]
-    first = ask(np.stack([view for picture in whole for view in (picture, picture[:, ::-1])])).reshape(len(photos), 2, -1)
+    photos = [g.squeeze(photo, copy_size(photo.shape[1], photo.shape[0])) for photo in photos]
+    whole_ones = [g.squeeze(photo) for photo in photos]
+    first = ask(np.stack([view for picture in whole_ones for view in (picture, picture[:, ::-1])])).reshape(len(photos), 2, -1)
     parts = [natural_parts(math.exp(average(rows[:, 1], rows[:, 6])[0])) for rows in first]
     second = ask(np.stack([cut(photo, part) for photo, mine in zip(photos, parts) for part in mine]))
     return [Looks(*looks) for looks in zip(first, second.reshape(len(photos), len(PLACES), -1), parts)]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import shared from '../../../contract/look-cases.json';
-import { combine, naturalParts, pixelsOf } from './look.ts';
+import { combine, copySize, naturalParts, pixelsOf } from './look.ts';
 
 describe('two looks at one photo, as in training', () => {
   for (const c of shared.cases) {
@@ -17,4 +17,8 @@ describe('two looks at one photo, as in training', () => {
       expect(room).toBeCloseTo(c.reading.room, 8);
     });
   }
+
+  it('brings large photos down to the same sizes', () => {
+    for (const { size, copy } of shared.copies) expect(copySize(size[0], size[1])).toEqual(copy);
+  });
 });

@@ -19,6 +19,11 @@ def test_shared_examples(case):
     assert vars(reading.combine(case["first"], case["second"], parts)) == pytest.approx(case["reading"])
 
 
+def test_large_photos_are_brought_down_to_the_shared_sizes():
+    for case in SHARED["copies"]:
+        assert list(reading.copy_size(*case["size"])) == case["copy"]
+
+
 def row(lens_mm=24.0, shape=1.5, spread=0.1, room=3.0):
     values = dict(lens=math.log(lens_mm) - data.LENS_CENTRE, shape=math.log(shape), room=room,
                   lens_spread=spread, shape_spread=spread)
@@ -74,11 +79,26 @@ def test_the_shape_of_the_file_changes_nothing():
         seen.append(pictures.astype(int))
         return np.stack([row(20, 1.3)] * len(pictures))
 
-    made = [np.kron(small, np.ones((up, across, 1), np.uint8)) for up, across in ((16, 16), (16, 24))]
+    made = [np.kron(small, np.ones((up, across, 1), np.uint8)) for up, across in ((8, 8), (8, 12))]
     answers = [reading.read(ask, [photo])[0] for photo in made]
     assert answers[0] == answers[1]
     assert np.abs(seen[0] - seen[2]).max() == 0  # The whole photo.
     assert np.abs(seen[1] - seen[3]).mean() < 6  # Its parts, cut on whole pixels.
+
+
+def test_a_large_photo_reaches_the_model_like_its_small_copy():
+    rng = np.random.default_rng(3)
+    small = np.kron(rng.integers(0, 255, (96, 128, 3), np.uint8), np.ones((8, 8, 1), np.uint8))
+    seen = []
+
+    def ask(pictures):
+        seen.append(pictures.astype(int))
+        return np.stack([row(20, 1.3)] * len(pictures))
+
+    assert small.shape[:2] == (768, 1024)
+    reading.read(ask, [small])
+    reading.read(ask, [np.kron(small, np.ones((3, 3, 1), np.uint8))])
+    assert all(np.abs(a - b).max() <= 1 for a, b in zip(seen[:2], seen[2:]))
 
 
 def test_many_photos_are_read_like_single_ones():

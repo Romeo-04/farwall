@@ -62,8 +62,11 @@ def two_looks(path):
         first, second = rows(2, guess), rows(len(parts), reading.NATURAL)
         cases.append(dict(width=width, height=height, guess=guess, pixels=[reading.pixels(p, width, height) for p in parts],
                           first=first, second=second, reading=vars(reading.combine(first, second, parts))))
-    about = "`guess` is the true shape from the first look. `pixels` are the parts for the second, as x, y, width, height."
-    path.write_text(json.dumps(dict(about=about, cases=cases), indent=1), encoding="utf8", newline="\n")
+    about = ("`guess` is the true shape from the first look. `pixels` are the parts for the second, as x, y, width, height. "
+             "`copies` are the sizes that large photos are brought down to first.")
+    sizes = ((4032, 3024), (3024, 4032), (1025, 683), (1024, 576), (640, 480), (9000, 11), (12288, 9217))
+    copies = [dict(size=size, copy=reading.copy_size(*size)) for size in sizes]
+    path.write_text(json.dumps(dict(about=about, copies=copies, cases=cases), indent=1), encoding="utf8", newline="\n")
 
 
 if __name__ == "__main__":

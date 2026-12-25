@@ -1,5 +1,77 @@
 {
- "about": "`guess` is the true shape from the first look. `pixels` are the parts for the second, as x, y, width, height.",
+ "about": "`guess` is the true shape from the first look. `pixels` are the parts for the second, as x, y, width, height. `copies` are the sizes that large photos are brought down to first.",
+ "copies": [
+  {
+   "size": [
+    4032,
+    3024
+   ],
+   "copy": [
+    1024,
+    768
+   ]
+  },
+  {
+   "size": [
+    3024,
+    4032
+   ],
+   "copy": [
+    768,
+    1024
+   ]
+  },
+  {
+   "size": [
+    1025,
+    683
+   ],
+   "copy": [
+    1024,
+    682
+   ]
+  },
+  {
+   "size": [
+    1024,
+    576
+   ],
+   "copy": [
+    1024,
+    576
+   ]
+  },
+  {
+   "size": [
+    640,
+    480
+   ],
+   "copy": [
+    640,
+    480
+   ]
+  },
+  {
+   "size": [
+    9000,
+    11
+   ],
+   "copy": [
+    1024,
+    1
+   ]
+  },
+  {
+   "size": [
+    12288,
+    9217
+   ],
+   "copy": [
+    1024,
+    768
+   ]
+  }
+ ],
  "cases": [
   {
    "width": 4032,

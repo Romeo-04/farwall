@@ -9,7 +9,7 @@
 /** RGBA bytes for `count` rows, starting at row `from`. */
 export type Rows = (from: number, count: number) => Uint8ClampedArray;
 
-const ROWS_AT_ONCE = 256;
+export const ROWS_AT_ONCE = 256;
 
 /** Returns red, green, blue for each spot of the frame, row by row, from 0 to 1. */
 export function squeeze(rows: Rows, width: number, height: number, toWidth: number, toHeight: number): Float32Array {
