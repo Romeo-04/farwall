@@ -49,3 +49,8 @@ def test_a_file_without_a_note_or_that_is_not_a_photo():
     Image.new("RGB", (40, 30)).save(plain, "JPEG")
     assert lensnote.read(plain.getvalue())["lens_mm"] is None
     assert lensnote.read(b"<html>gone</html>") is None
+
+
+def test_the_shared_example_photo_reads_the_same_as_in_the_browser():
+    note = lensnote.read((pathlib.Path(__file__).parents[2] / "contract" / "photo-with-note.jpg").read_bytes())
+    assert (note["lens_mm"], note["camera"], note["software"]) == (13, "Example Phone 1", "Example 1.0")

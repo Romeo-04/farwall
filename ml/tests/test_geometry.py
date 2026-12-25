@@ -1,5 +1,6 @@
 """The formulas, checked against published lens tables and against rays whose angle is known."""
 
+import base64
 import json
 import math
 import pathlib
@@ -85,3 +86,14 @@ def test_a_reframe_that_leaves_the_photo_is_refused():
     photo = np.zeros((100, 150, 3), np.uint8)
     tight, wide = g.View.from_lens(28, 1.5), g.View.from_lens(16, 1.5)
     assert g.reframe(photo, tight, wide, size=(30, 20)) is None
+
+
+SQUEEZED = json.loads((pathlib.Path(__file__).parents[2] / "contract" / "squeeze-cases.json").read_text())
+
+
+@pytest.mark.parametrize("case", SQUEEZED["cases"], ids=lambda c: c["name"])
+def test_squeeze_still_gives_the_shared_examples(case):
+    photo = np.frombuffer(base64.b64decode(case["rgba"]), np.uint8).reshape(case["height"], case["width"], 4)[..., :3]
+    frame = tuple(SQUEEZED["frame"])
+    expected = np.frombuffer(base64.b64decode(case["rgb_squeezed"]), np.uint8).reshape(frame[1], frame[0], 3)
+    assert np.array_equal(g.squeeze(photo, frame), expected)

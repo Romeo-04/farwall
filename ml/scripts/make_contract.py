@@ -1,0 +1,55 @@
+"""Make the shared examples that hold pictures: a photo with a camera note, and squeezed pictures.
+
+    ml/.venv/Scripts/python ml/scripts/make_contract.py
+
+Everything in them is made up. The other examples in `contract/` are typed by hand from published tables.
+"""
+
+import base64
+import json
+import pathlib
+import sys
+
+import numpy as np
+from PIL import Image
+from PIL.TiffImagePlugin import IFDRational
+
+ROOT = pathlib.Path(__file__).parents[2]
+sys.path.insert(0, str(ROOT / "ml"))
+from farwall import geometry  # noqa: E402
+
+FRAME = (12, 9)
+PICTURES = (("a whole number of times smaller", 48, 36), ("a broken number of times smaller", 41, 29),
+            ("taller than wide", 20, 47), ("exactly the frame", 12, 9), ("smaller than the frame", 7, 5),
+            ("wide enough but not tall enough", 40, 6))
+
+
+def photo_with_note(path):
+    ramp = np.linspace(60, 200, 64, dtype=np.uint8)
+    picture = Image.fromarray(np.repeat(np.tile(ramp, (48, 1))[..., None], 3, -1))
+    exif = Image.Exif()
+    exif[0x010F], exif[0x0110], exif[0x0131] = "Made up", "Example Phone 1", "Example 1.0"
+    inside = exif.get_ifd(0x8769)
+    inside[0x920A], inside[0xA405] = IFDRational(222, 100), 13
+    inside[0xA002], inside[0xA003] = 64, 48
+    picture.save(path, quality=85, exif=exif)
+
+
+def squeezed_pictures(path):
+    rng, cases = np.random.default_rng(5), []
+    for name, width, height in PICTURES:
+        y, x = np.mgrid[0:height, 0:width]
+        waves = np.stack([127 + 100 * np.sin(x / width * 9 + c) * np.cos(y / height * 7 - c) for c in range(3)], -1)
+        photo = np.clip(waves + rng.normal(0, 20, waves.shape), 0, 255).astype(np.uint8)
+        solid = np.full((height, width), 255, np.uint8)
+        cases.append(dict(name=name, width=width, height=height,
+                          rgba=base64.b64encode(np.dstack([photo, solid]).tobytes()).decode(),
+                          rgb_squeezed=base64.b64encode(geometry.squeeze(photo, FRAME).tobytes()).decode()))
+    about = ("Small made-up pictures and the squeezed result from OpenCV, as base64 bytes. "
+             "The browser code must match within the tolerance, in steps of 0 to 255.")
+    path.write_text(json.dumps(dict(about=about, frame=FRAME, tolerance=1.01, cases=cases), indent=1), encoding="utf8", newline="\n")
+
+
+if __name__ == "__main__":
+    photo_with_note(ROOT / "contract" / "photo-with-note.jpg")
+    squeezed_pictures(ROOT / "contract" / "squeeze-cases.json")
