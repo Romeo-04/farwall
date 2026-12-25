@@ -19,9 +19,9 @@ sys.path.insert(0, str(ROOT / "ml"))
 from farwall import geometry, reading  # noqa: E402
 
 FRAME = (12, 9)
-PICTURES = (("a whole number of times smaller", 48, 36), ("a broken number of times smaller", 41, 29),
-            ("taller than wide", 20, 47), ("exactly the frame", 12, 9), ("smaller than the frame", 7, 5),
-            ("wide enough but not tall enough", 40, 6))
+PICTURES = (("a whole number of times smaller", 48, 36), ("exactly half the size", 24, 18), ("half as wide, just as tall", 24, 9),
+            ("a broken number of times smaller", 41, 29), ("taller than wide", 20, 47), ("exactly the frame", 12, 9),
+            ("smaller than the frame", 7, 5), ("wide enough but not tall enough", 40, 6), ("one spot wide", 1, 30))
 
 
 def photo_with_note(path):
@@ -45,9 +45,8 @@ def squeezed_pictures(path):
         cases.append(dict(name=name, width=width, height=height,
                           rgba=base64.b64encode(np.dstack([photo, solid]).tobytes()).decode(),
                           rgb_squeezed=base64.b64encode(geometry.squeeze(photo, FRAME).tobytes()).decode()))
-    about = ("Small made-up pictures and the squeezed result from OpenCV, as base64 bytes. "
-             "The browser code must match within the tolerance, in steps of 0 to 255.")
-    path.write_text(json.dumps(dict(about=about, frame=FRAME, tolerance=1.01, cases=cases), indent=1), encoding="utf8", newline="\n")
+    about = "Small made-up pictures and the squeezed result from OpenCV, as base64 bytes. The browser code must give the very same bytes."
+    path.write_text(json.dumps(dict(about=about, frame=FRAME, cases=cases), indent=1), encoding="utf8", newline="\n")
 
 
 def two_looks(path):
