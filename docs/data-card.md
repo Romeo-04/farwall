@@ -90,8 +90,8 @@ own too. No person has gone over the list. The sheets are kept in `ml/data/handc
 
 `ml/results/test-photos.json` names every photo by number, with a link to its page and its licence.
 
-The model is tested on copies about 1,280 pixels wide, not on the small practice size. `methods.md` explains
-why that matters.
+The model is tested on copies with a longest side of 1,024 pixels or more, not on the small practice size.
+`methods.md` explains why that matters.
 
 ## Licences
 
