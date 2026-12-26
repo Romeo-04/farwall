@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REACH } from '../scene/caliper.ts';
+import { REACH } from '../scene/rule.ts';
 import { hangIn, ruleFor } from './place.ts';
 
 const area = { x: 40, y: 100, width: 600, height: 500 };

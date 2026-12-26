@@ -6,17 +6,11 @@
  */
 import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, type Material, Mesh, MeshStandardMaterial, Path, Shape } from 'three';
 import { ENGRAVED, type Look, type Metals, brushed, engraving } from './metal.ts';
+import { PULL_RULE, type Rule } from './rule.ts';
 import type { Box } from './story.ts';
 
-/** What is engraved on the beam: 1.0 lies `trueWidth` from the fixed jaw, the marks run from `from` to `to`, the steel to `end`. */
-export interface Rule { trueWidth: number; from: number; to: number; end: number }
 /** The height of the numbers. Where the whole tool is small they have to be larger to stay readable. */
 const NUMBERS = 10.5;
-/** For a 4:3 photo that is 300 units tall and is pulled to 1.2. */
-export const PULL_RULE: Rule = { trueWidth: 400, from: 1, to: 1.2, end: 590 };
-/** How far the tool reaches past the photo: the fixed jaw to the left, the slider to the right. */
-export const REACH = { left: 60, right: 92, above: 84 };
-
 const BEAM = { from: -74, low: 30, high: 62 };
 
 export class Caliper {

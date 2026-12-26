@@ -1,8 +1,8 @@
 /** The tools over the visitor's own photo: a see-through screen that lies on the wall, in the wall's pixels. */
 import { WebGLRenderer } from 'three';
-import type { Rule } from './caliper.ts';
 import { fitPage, pageCamera } from './flat.ts';
 import type { Look } from './metal.ts';
+import type { Rule } from './rule.ts';
 import { type Hands, Tools } from './tools.ts';
 
 export class Bench {

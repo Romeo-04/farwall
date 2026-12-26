@@ -1,9 +1,10 @@
 /** The lens barrel and the caliper with their shadows, drawn over what is on the screen already. */
 import { type OrthographicCamera, Scene, type WebGLRenderer } from 'three';
-import { Caliper, type Rule } from './caliper.ts';
+import { Caliper } from './caliper.ts';
 import { Shade, grow } from './flat.ts';
 import { LensBarrel } from './lens.ts';
 import { type Look, lamp, metals, reflections } from './metal.ts';
+import type { Rule } from './rule.ts';
 import type { Pose } from './story.ts';
 
 export type Hands = Pick<Pose, 'print' | 'border' | 'barrel' | 'ring' | 'range' | 'caliper'>;

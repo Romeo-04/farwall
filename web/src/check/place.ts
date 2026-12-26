@@ -1,5 +1,5 @@
 /** Where the photo hangs on the wall, and what the caliper's scale shows for it. Only sums. */
-import { REACH, type Rule } from '../scene/caliper.ts';
+import { REACH, type Rule } from '../scene/rule.ts';
 import type { Box } from '../scene/story.ts';
 
 /** The place of a photo of this shape in its area. `widest` is the widest shape it will take on, so that undoing a stretch moves one edge. */

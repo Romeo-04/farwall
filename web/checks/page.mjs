@@ -228,6 +228,19 @@ try {
       return `${words} of ${of} texts`;
     });
   });
+  await visit(browser, 'check/', {}, async (page, host, go) => {
+    await check('P4 the checker answers while its 3D part is still on its way', async () => {
+      host.holds = /assets\/(three|studio|tools|bench|miniature)/;
+      await go();
+      await page.until(`${words('[data-loading]')} === 'Ready.'`);
+      await page.choose(photo);
+      const lens = await page.until(answered(''));
+      must(await page.run(words('[data-loading]')) === 'Ready.', 'The 3D part was not held back, so this proves nothing.');
+      host.holds = null;
+      await page.until(READY);
+      return lens;
+    });
+  });
   await visit(browser, '', { scripts: false }, async (page, _, go) => {
     await check('P4 the landing page is readable without scripts', async () => {
       await go();
