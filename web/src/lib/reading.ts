@@ -1,5 +1,6 @@
 /** What an answer means: each number with its range, and plain words for both. */
 import model from '../../../contract/model.json';
+import { called_narrower, called_wider, in_range } from '../../../ml/results/page.json';
 import { depthFactor } from './geometry.ts';
 import type { LensNote } from './lens-note.ts';
 import type { Answer } from './look.ts';
@@ -8,7 +9,7 @@ import { depthWords } from './words.ts';
 
 /** A headline and the line below it. */
 export interface Words { title: string; way: string }
-/** The range holds the true value for 8 photos in 10. */
+/** The range is set to hold the true value for 8 photos in 10. */
 export interface Ranged { value: number; low: number; high: number }
 export type Verdict = 'wider' | 'narrower' | 'natural';
 /** Why the numbers mean little: the model has only learned single photos of rooms. */
@@ -88,7 +89,8 @@ export function stretchHint({ verdict, stretch, untouched }: Reading): string {
   if (verdict === 'natural') {
     return `It measures ${stretch.value.toFixed(2)}. A photo like this one can measure anything from ${untouched.low.toFixed(2)} to ${untouched.high.toFixed(2)} with nothing done to it.`;
   }
-  return `One in ${Math.round(1 / model.verdict.false_alarms)} untouched photos gets this answer too. Undo the stretch and see which furniture looks right to you.`;
+  const wrongly = (verdict === 'wider' ? called_wider : called_narrower)['1.0'];
+  return `In our test, one in ${Math.round(1 / wrongly)} untouched photos got this answer too. Undo the stretch and see which furniture looks right to you.`;
 }
 
 /** The examples were cut out of 360° photos, so what the camera did is known exactly. */
@@ -112,6 +114,11 @@ export function numbersOf(reading: Reading, note: LensNote | null): NumberRow[] 
     row('Stretch', stretch, two),
     { name: "The camera's own note", value: noteWords(note, reading), range: '' },
   ];
+}
+
+/** What the ranges are set to do, and how well the one of the lens did it in the final test. */
+export function rangeWords(): string {
+  return `The smaller numbers are ranges. They should hold the truth for ${model.range.share * 10} photos in 10. In our test, the lens was inside its range for ${Math.round(in_range[0] * 10)} in 10.`;
 }
 
 /** The lens the camera noted next to the one in the picture. A cut photo rightly reads longer than its note. */

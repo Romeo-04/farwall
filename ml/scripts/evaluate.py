@@ -132,7 +132,7 @@ def score(photos, answers: dict, about) -> tuple[dict, dict]:
     page = dict(model=ours["model"], counts=counts, bytes=sizes, names=names,
                 lens={name: {k: s[k] for k in ("miss", "even_miss", "wide_rank", "wide_found", "wide_wrongly")} for name, s in lens.items()},
                 in_range=lens["farwall"]["in_range"], stretch={name: s["1.2"]["rank"] for name, s in stretch["all"].items()},
-                called_wider={s: v[0] for s, v in verdicts["called_wider"].items()},
+                called_wider={s: v[0] for s, v in verdicts["called_wider"].items()}, called_narrower=verdicts["called_narrower"],
                 dots=[[round(float(v), 1) for v in (truth[i], value[i], low[i], high[i])] for i in order])
     return full, page
 

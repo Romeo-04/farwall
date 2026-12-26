@@ -52,6 +52,7 @@ def test_right_answers_get_the_best_scores():
     assert page["stretch"]["farwall"][0] == 1
     assert page["model"] == ABOUT["sha256"], "the site refuses results of another model"
     assert page["called_wider"] == {"1.0": 0, "1.1": 0, "1.2": 1, "1.3": 1}
+    assert page["called_narrower"] == {"1.0": 0, "1.1": 0, "1.2": 0, "1.3": 0}
     assert full["doubt"] == dict(no_rooms_known=0.5, rooms_refused=0)
     assert (full["counts"]["no_rooms"], full["counts"]["no_rooms_people"]) == (2, 1)
 

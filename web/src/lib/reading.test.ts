@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import model from '../../../contract/model.json';
 import shared from '../../../contract/reading-cases.json';
+import tested from '../../../ml/results/page.json';
 import type { Answer } from './look.ts';
-import { type Reading, faultWords, lensLine, noteWords, numbersOf, opening, readingOf, stretchHint, stretchWords, truthWords, widerWords } from './reading.ts';
+import { type Reading, faultWords, lensLine, noteWords, numbersOf, opening, rangeWords, readingOf, stretchHint, stretchWords, truthWords, widerWords } from './reading.ts';
 
 /** An answer that reads as `shape` once the lean is out of it. */
 const leaning = (shape: number) => Math.exp(model.lean.shift + model.lean.slope * Math.log(shape));
@@ -89,10 +90,17 @@ describe('words', () => {
   ])('names a lens of %f mm and how sure that is', (value, low, high, words) => expect(lensLine(reading({ lens: { value, low, high } })).replaceAll('\u00a0', ' ')).toBe(words));
 
   it('says how much a verdict is worth', () => {
-    const wide = reading({ verdict: 'wider', stretch: { value: 1.2, low: 1.1, high: 1.3 } });
-    expect(stretchHint(wide)).toContain('One in 20 untouched photos');
+    // What the final test counted, which is not the 5 in 100 that the limit was set for.
+    for (const [verdict, wrongly] of [['wider', tested.called_wider['1.0']], ['narrower', tested.called_narrower['1.0']]] as const) {
+      const [, rate] = /^In our test, one in (\d+) untouched photos got this answer too\./.exec(stretchHint(reading({ verdict })))!;
+      expect(1 / Number(rate)).toBeCloseTo(wrongly, 2);
+    }
     const natural = reading({ verdict: 'natural', stretch: { value: 1.042, low: 1, high: 1.1 }, untouched: { low: 0.874, high: 1.137 } });
     expect(stretchHint(natural)).toBe('It measures 1.04. A photo like this one can measure anything from 0.87 to 1.14 with nothing done to it.');
+  });
+
+  it('says what the ranges promise and what they kept', () => {
+    expect(rangeWords()).toBe(`The smaller numbers are ranges. They should hold the truth for 8 photos in 10. In our test, the lens was inside its range for ${Math.round(tested.in_range[0] * 10)} in 10.`);
   });
 
   it('never says "fake" and never blames anyone', () => {
@@ -106,7 +114,7 @@ describe('words', () => {
   });
 
   it('lists every number with its range', () => {
-    const rows = numbersOf(readingOf(answer(), 1.6), null);
+    const rows = numbersOf(reading({ lens: { value: 14, low: 11.6, high: 16.9 }, fileShape: 1.6, stretch: { value: 1.2, low: 1.1, high: 1.3 } }), null);
     expect(rows.map((row) => row.name)).toEqual(['Lens', 'Depth beside a normal phone photo', 'Shape when taken', 'Shape of the file', 'Stretch', "The camera's own note"]);
     expect(rows[0]).toMatchObject({ value: '14 mm', range: '12 to 17' });
     expect(rows[1]).toMatchObject({ value: '1.9x', range: '1.5 to 2.2' }); // 26 / 17 and 26 / 12, the numbers on the screen.

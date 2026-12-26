@@ -21,5 +21,9 @@ would be a fact about the training data.
 
 **What it costs.** Fewer than half of the photos stretched by 20% get a warning. The page shows how many.
 
+**What the final test said** (added 2026-12-26). About twice as many untouched photos got a warning as planned, because the
+validation photos were easier than the test photos. The limits stay as they are: moving them after seeing the test would
+be tuning on it. The page tells visitors how often a warning was wrong in the test, not how often it was planned to be.
+
 **What would undo it.** A model that is much better at stretches. Then the limits can be fitted again: they are two
 numbers in `contract/model.json`.

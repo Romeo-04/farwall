@@ -1,7 +1,6 @@
 /** The answer in words and numbers, on the sheet beside the photo. */
-import model from '../../../contract/model.json';
 import type { LensNote } from '../lib/lens-note.ts';
-import { type Reading, numbersOf, opening, stretchHint, stretchWords, truthWords } from '../lib/reading.ts';
+import { type Reading, numbersOf, opening, rangeWords, stretchHint, stretchWords, truthWords } from '../lib/reading.ts';
 
 /** One of the photos on the wall, with what is known about it. */
 export interface Example { id: string; lens: number; stretch: number; room: string; author: string; licence: string; source: string }
@@ -44,7 +43,7 @@ export class Sheet {
       return row;
     }));
     const source = example ? ` This view was cut out of a 360° photo of ${example.room} by ${example.author}, Poly Haven, ${example.licence}.` : '';
-    this.say('numbers-note', `The smaller numbers are ranges. They are set to hold the truth for ${model.range.share * 10} photos in 10. Read on this device in ${seconds.toFixed(1)} seconds.${source}`);
+    this.say('numbers-note', `${rangeWords()} Read on this device in ${seconds.toFixed(1)} seconds.${source}`);
   }
 
   get title() { return this.slot('title'); }
