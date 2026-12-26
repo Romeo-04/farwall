@@ -4,7 +4,7 @@ import { examples } from '../../../contract/readings.json';
 import { lensWords } from '../lib/words.ts';
 import { readLook } from '../scene/look.ts';
 import type { Stage } from '../scene/stage.ts';
-import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, type Reading, clamp, during, ease, mixRatio, poseAt, timeAt, toTheWall, wallOf } from '../scene/story.ts';
+import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, type Reading, clamp, during, ease, mixRatio, poseAt, scrollAt, timeAt, toTheWall, wallOf } from '../scene/story.ts';
 import { type Ring, ringOf } from '../ui/ring.ts';
 import { passClicksOn } from '../ui/through.ts';
 import { chartOn } from './chart.ts';
@@ -19,6 +19,8 @@ const stages = CHAPTERS.map((name) => chapterOf(name).querySelector<HTMLElement>
 const words = stages.map((stage) => [...(stage?.querySelectorAll<HTMLElement>('.words, .start, .lead') ?? [])]);
 const tags = { room: find('[data-tag="room"]'), bed: find('[data-tag="bed"]'), pull: find('[data-tag="pull"]') };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** The smallest window that has room for a stage. A visitor can also zoom in until it has none. */
+const room = matchMedia(root.dataset.stage!);
 /** The headline is painted on a wall this many units wide, and stands just above the headboard. */
 const SIGN = { width: 1000, foot: 448, largest: 102, gap: 14 };
 /** What the model says about the real photo on the back of the drawn one. */
@@ -50,9 +52,10 @@ function start() {
   });
   addEventListener('scroll', () => { readScroll(); wake(); }, { passive: true });
   new ResizeObserver(remeasure).observe(document.body);
-  addEventListener('resize', remeasure);
+  addEventListener('resize', reshape);
   void document.fonts.ready.then(remeasure);
   calm.addEventListener('change', wake);
+  room.addEventListener('change', giveUp);
   document.addEventListener('focusin', bringIntoView);
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a.button')) link.addEventListener('click', leave);
   addEventListener('pageshow', ({ persisted }) => { if (persisted) comeBack(); });
@@ -79,13 +82,15 @@ async function open(ring: Ring) {
   if (!calm.matches && scrollY < 40) setTimeout(() => openingMove(ring), 700);
 }
 
-/** 3D is missing or broke. The page goes on as an article with pictures. */
+/** 3D is missing or broke, or the window became too small for it. The page goes on as an article with pictures, at the same chapter. */
 function giveUp(reason: unknown) {
   if (reason instanceof Error) console.warn('The page goes on without 3D.', reason);
+  const chapter = sceneAt(asked.time);
   stage = undefined;
   root.classList.remove('live', 'drawn');
   chart.land(1);
   for (const line of [sign, ...words.flat()]) line.removeAttribute('style'); // Back to where the article has them.
+  if (chapter > 0) chapterOf(CHAPTERS[chapter]).scrollIntoView();
 }
 
 /** Once, on arrival: the lens turns to its widest and back, and the wall runs away and returns. */
@@ -140,6 +145,18 @@ function fly(share: (t: number) => number, then: () => void) {
 
 function readScroll() { asked.time = timeAt(scrollY, page.tops, page.ends); }
 
+/** The chapter on the screen at a moment of the story. */
+const sceneAt = (time: number) => Math.min(LAST, Math.floor((time + 0.5) / 2));
+
+/** A turned phone or another window size gives the chapters other heights. The visitor stays at the same moment of the story. */
+function reshape() {
+  const { time } = asked, { tops } = page;
+  remeasure();
+  if (page.tops.every((top, i) => top === tops[i])) return; // Only the address bar came or went.
+  scrollTo({ top: scrollAt(time, page.tops, page.ends), behavior: 'instant' });
+  readScroll();
+}
+
 function remeasure() {
   if (!root.classList.contains('live')) return;
   page = measure(canvas, reading);
@@ -192,7 +209,7 @@ function poseNow(): Pose {
 }
 
 function show(pose: Pose) {
-  const time = storyTime(), scene = Math.min(CHAPTERS.length - 1, Math.floor((time + 0.5) / 2));
+  const time = storyTime(), scene = sceneAt(time);
   stage?.draw(pose);
 
   const wall = wallOf(pose);
@@ -236,7 +253,8 @@ function paintOnWall(wall: Box) {
 /** The largest headline that fits between the menu and the headboard, in the wall's own units. */
 function fitSign() {
   const wall = wallOf(poseAt(0, NORMAL, page.layout)), scale = wall.width / SIGN.width;
-  const free = SIGN.foot - (Math.max(wall.y, top.offsetHeight) - wall.y) / scale - SIGN.gap;
+  const roof = parseFloat(getComputedStyle(top).getPropertyValue('--roof')) || top.offsetHeight; // Sideways the headline stands beside the name, not under it.
+  const free = SIGN.foot - (Math.max(wall.y, roof) - wall.y) / scale - SIGN.gap;
   sign.style.setProperty('--sign-size', `${clamp(free / 3, 40, SIGN.largest)}px`);
   sign.style.setProperty('--sign-foot', `${SIGN.foot}px`);
 }

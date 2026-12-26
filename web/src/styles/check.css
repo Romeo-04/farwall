@@ -4,14 +4,14 @@
    phone below it. `--unit` is the size of the tools: src/check/easel.ts reads it. */
 .check {
   --unit: 0.54;
-  --strip: clamp(112px, 15svh, 150px);
+  --strip: clamp(6.6rem, 15svh, 8.8rem);
   --beam: calc(84px * var(--unit));
 }
-@media (min-width: 600px) { .check { --unit: 0.9; --strip: clamp(112px, 20svh, 186px); } }
-@media (min-width: 900px) { .check { --unit: 1.07; } }
-@media (min-width: 900px) and (max-height: 780px) { .check { --unit: 0.85; } }
+@media (width >= 37.5em) { .check { --unit: 0.9; --strip: clamp(6.6rem, 20svh, 10.95rem); } }
+@media (width >= 56.25em) { .check { --unit: 1.07; } }
+@media (width >= 56.25em) and (height <= 48.75em) { .check { --unit: 0.85; } }
 /* A phone held sideways. */
-@media (min-width: 600px) and (max-width: 899px) and (max-height: 500px) { .check { --unit: 0.6; } }
+@media (width >= 37.5em) and (width < 56.25em) and (height <= 31.25em) { .check { --unit: 0.6; } }
 
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [tabindex='-1']:focus { outline: none; }
@@ -28,20 +28,21 @@ body:has([data-state='empty']) .top .button { display: none; }
 .wall {
   position: relative;
   height: 66svh;
-  min-height: 420px;
+  min-height: calc(241px + 10.5rem);
   overflow: clip;
   background: var(--marigold) url('/set/wall.webp') 100% 50% / cover no-repeat;
 }
-@media (min-width: 600px) and (max-width: 899px) and (max-height: 500px) { .wall { min-height: 470px; } }
+@media (width >= 37.5em) and (width < 56.25em) and (height <= 31.25em) { .wall { min-height: calc(291px + 10.5rem); } }
 [data-state='empty'] .wall { height: auto; min-height: 100svh; }
 
 /* ---------------------------------------------------------------- nothing chosen yet */
 
 .opening { display: grid; align-content: space-between; gap: var(--s8); min-height: 100svh; padding: 104px var(--edge) calc(var(--s8) + env(safe-area-inset-bottom)); }
-.invite { display: grid; justify-items: start; gap: var(--s4); }
+.invite { container-type: inline-size; display: grid; justify-items: start; gap: var(--s4); }
+/* 13.5cqi: "photo here." always fits on one line. */
 .invite h1 {
   max-width: 9em;
-  font-size: clamp(2.25rem, 1.2rem + 4.4vw, 5.2rem);
+  font-size: min(clamp(2.25rem, 1.2rem + 4.4vw, 5.2rem), 13.5cqi);
   font-weight: var(--weight-loud);
   font-stretch: 112%;
   line-height: 1;
@@ -57,7 +58,7 @@ body:has([data-state='empty']) .top .button { display: none; }
 .examples h2 { grid-column: 1 / -1; }
 .hung {
   display: block;
-  padding: 5px;
+  padding: var(--s1);
   border: 0;
   background: var(--print);
   box-shadow: var(--lift);
@@ -69,7 +70,7 @@ body:has([data-state='empty']) .top .button { display: none; }
 .hung:active { scale: 0.985; }
 .hung[aria-busy='true'] { scale: 0.96; }
 @media (hover: hover) { .hung:hover { translate: 0 -4px; } }
-@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) {
+@media (width >= 56.25em), (width >= 37.5em) and (height <= 31.25em) {
   .opening { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; align-content: center; gap: var(--s16); padding-block: 88px var(--s8); }
   .examples { grid-template: 'words words' auto 'loft table' auto 'kitchen table' auto / 1.18fr 1fr; gap: var(--s6); width: min(100%, 78svh); justify-self: end; }
   .examples h2 { grid-area: words; margin: 0; }
@@ -80,10 +81,10 @@ body:has([data-state='empty']) .top .button { display: none; }
   [data-example='kitchen'] { grid-area: kitchen; }
 }
 
-@media (min-width: 600px) and (max-height: 500px) {
+@media (width >= 37.5em) and (height <= 31.25em) {
   .opening { gap: var(--s8); padding-block: 72px var(--s6); }
   .invite { gap: var(--s3); }
-  .invite h1 { max-width: none; font-size: 2.25rem; }
+  .invite h1 { max-width: none; font-size: min(2.25rem, 13.5cqi); }
   .invite .button { min-height: 52px; font-size: var(--text-body); }
 }
 
@@ -109,7 +110,7 @@ body:has([data-state='empty']) .top .button { display: none; }
 /* The caliper needs room on three sides of the photo, the lens stands below it. */
 .place {
   position: absolute;
-  inset: calc(66px + var(--beam) + 18px) calc(108px * var(--unit) + 16px) calc(var(--strip) + 26px) calc(62px * var(--unit) + 20px);
+  inset: calc(3.9rem + var(--beam) + 18px) calc(108px * var(--unit) + 16px) calc(var(--strip) + 26px) calc(62px * var(--unit) + 20px);
 }
 .print { position: absolute; inset: 0 auto auto 0; background: var(--print); box-shadow: var(--lift); }
 .window { position: relative; width: 100%; height: 100%; overflow: hidden; }
@@ -151,15 +152,23 @@ body:has([data-state='empty']) .top .button { display: none; }
 .turned .number { font-size: var(--text-lead); font-weight: var(--weight-strong); line-height: 1.25; }
 .turned p { max-width: 17rem; }
 .turned .button { margin-top: var(--s2); padding-inline: var(--s3); }
-@media (max-width: 599px) {
+@media (width < 37.5em) {
   .turned:has(.button:not([hidden])) [data-ring-words] { display: none; }
   .turned .button { white-space: normal; }
+}
+
+/* Text too large for a place beside the lens: the words stand above it. */
+@media (width <= 19em) {
+  .check { --strip: 11.5rem; }
+  .wall { min-height: calc(241px + 15.4rem); }
+  .strip { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; gap: var(--s2); }
+  .turned { order: -1; text-align: center; }
 }
 
 /* ---------------------------------------------------------------- the answer */
 
 .sheet { --text-title: clamp(1.625rem, 1rem + 1.25vw, 2.25rem); padding: var(--s6) var(--edge) calc(var(--s16) + env(safe-area-inset-bottom)); background: var(--sheet); }
-.sheet h1 { font-size: var(--text-title); font-weight: var(--weight-loud); font-stretch: 112%; line-height: 1.12; letter-spacing: -0.012em; text-wrap: balance; }
+.sheet h1 { font-size: min(var(--text-title), 12.5vw); font-weight: var(--weight-loud); font-stretch: 112%; line-height: 1.12; letter-spacing: -0.012em; text-wrap: balance; }
 .sheet h2 { margin: var(--s12) 0 var(--s3); font-size: var(--text-lead); line-height: 1.25; letter-spacing: 0; }
 .sheet .lead { margin-top: var(--s3); font-size: var(--text-lead); line-height: 1.38; font-variant-numeric: tabular-nums; }
 .sheet > *, .told > * { max-width: 36rem; }
@@ -199,24 +208,28 @@ body:has([data-state='empty']) .top .button { display: none; }
 .switch :checked + span { background: var(--ink); color: var(--sheet); }
 .switch :focus-visible + span { outline: 3px solid var(--plum); outline-offset: 2px; }
 @media (hover: hover) { .switch input:not(:checked):hover + span { background: var(--line); } }
-@media (max-width: 360px) {
+@media (width <= 22.5em) {
   .switch span { padding-inline: var(--s3); }
   .turned .button { padding-inline: var(--s2); }
 }
 /* Too narrow for the name and the button: the mark stays. */
-@media (max-width: 350px) { body:not(:has([data-state='empty'])) .brand span { display: none; } }
+@media (width <= 21.875em) { body:not(:has([data-state='empty'])) .brand span { display: none; } }
 
 .numbers { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .numbers > div { display: grid; grid-template-columns: minmax(min(11rem, 50%), 1fr) auto; column-gap: var(--s4); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
 .numbers dt { color: var(--ink-soft); }
 .numbers dd { font-weight: var(--weight-strong); text-align: right; text-wrap: balance; }
 .numbers dd span { display: block; white-space: nowrap; font-size: var(--text-note); font-weight: var(--weight); line-height: 1.4; color: var(--ink-soft); }
+@media (width <= 19em) {
+  .numbers > div { grid-template-columns: minmax(0, 1fr); }
+  .numbers dd { text-align: left; }
+}
 .sheet .note { margin-top: var(--s3); }
 blockquote { margin: 0 0 var(--s4); }
 .told > .button-main { margin-top: var(--s12); }
 
-@media (max-width: 599px) { .sheet .lead { font-size: var(--text-body); line-height: 1.5; } }
-@media (min-width: 900px) {
+@media (width < 37.5em) { .sheet .lead { font-size: var(--text-body); line-height: 1.5; } }
+@media (width >= 56.25em) {
   .check:not([data-state='empty']) { display: grid; grid-template-columns: 58fr 42fr; align-items: start; }
   .check:not([data-state='empty']) .wall { position: sticky; top: 0; height: 100svh; min-height: 0; }
   .sheet { min-height: 100svh; padding: clamp(104px, 17svh, 168px) var(--edge) var(--s24) var(--s16); }

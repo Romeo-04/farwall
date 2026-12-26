@@ -47,7 +47,8 @@ export async function openBrowser({ without3d = false } = {}) {
     pages.get(sessionId)?.(method, params);
   };
 
-  async function openPage({ width = 1280, height = 900, touch = false, calm = false, scripts = true } = {}) {
+  /** `text` is the size of normal text that the visitor has set in the browser, in pixels. */
+  async function openPage({ width = 1280, height = 900, touch = false, calm = false, scripts = true, text = 16 } = {}) {
     const { targetId } = await send(undefined, 'Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send(undefined, 'Target.attachToTarget', { targetId, flatten: true });
     const page = { asked: [], faults: [], choosing: false, send: (method, params) => send(sessionId, method, params) };
@@ -66,10 +67,13 @@ export async function openBrowser({ without3d = false } = {}) {
     pages.set(sessionId, hear);
     for (const part of ['Page', 'Runtime', 'Network', 'Log', 'DOM']) await page.send(`${part}.enable`);
     await page.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-    await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: touch });
+    /** Gives the window another size, as a turned phone or a zoomed page does. */
+    page.size = (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: touch });
+    await page.size(width, height);
     if (touch) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     if (calm) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     if (!scripts) await page.send('Emulation.setScriptExecutionDisabled', { value: true });
+    if (text !== 16) await page.send('Page.setFontSizes', { fontSizes: { standard: text, fixed: Math.round(text * 13 / 16) } });
 
     page.goto = (url) => page.send('Page.navigate', { url });
     /** Runs code in the page, or in its newest worker with `page.worker`. */

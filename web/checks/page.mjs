@@ -4,7 +4,7 @@
  *     npm run build && npm run check:page
  *
  * P1 a photo is read with the host gone, and nothing is asked for   P2 every bad file gets a clear answer
- * P3 keyboard, touch and reduced motion work                        P4 the words are there without 3D and without scripts
+ * P3 keyboard, touch and reduced motion work                        P4 the words are there without 3D, without scripts and in large text
  * M6 the browser reads the example photos as Python does
  */
 import { readFileSync } from 'node:fs';
@@ -270,6 +270,22 @@ try {
     });
   });
 
+  await visit(browser, '', { width: 390, height: 844, touch: true }, async (page, _, go) => {
+    await check('P3 a turned phone stays at its chapter, and so does a page zoomed until no 3D fits', async () => {
+      const chapter = `[...document.querySelectorAll('.chapter')].find((one) => one.getBoundingClientRect().bottom > innerHeight / 2)?.id`;
+      await go();
+      await page.until(is('drawn'));
+      await page.run("(({ offsetTop, offsetHeight }) => scrollTo({ top: offsetTop + (offsetHeight - innerHeight) / 2, behavior: 'instant' }))(document.querySelector('#read'))");
+      for (const [width, height] of [[844, 390], [390, 844], [195, 422]]) {
+        await page.size(width, height);
+        await pause(400);
+        const now = await page.run(chapter);
+        must(now === 'read', `At ${width} by ${height} it went from "read" to "${now}"`);
+      }
+      must(!await page.run(is('live')), 'The 3D still runs in a window that has no room for it.');
+    });
+  });
+
   await visit(browser, 'check/', {}, async (page, _, go) => {
     await check('P3 a click while the photo is being hung is not lost', async () => {
       await page.send('Page.setInterceptFileChooserDialog', { enabled: true });
@@ -329,7 +345,7 @@ try {
       return lens;
     });
   });
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
     await visit(browser, '', { width, height, touch: width < 900, calm: true }, async (page, host, go) => {
       await check(`P4 before the script arrives, the photo and its headline are in place at ${width} by ${height}`, async () => {
         const lines = `[...document.querySelectorAll('.sign span')].flatMap((line) => {
@@ -352,6 +368,27 @@ try {
         const then = await page.run(menu);
         must(first === then, `The menu was ${first}, then ${then}`);
         return `it moved by ${moved.toFixed(2)} pixels`;
+      });
+    });
+  }
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await visit(browser, '', { width, height, touch: width < 900, text: 32 }, async (page, host, go) => {
+      await check(`P4 with text at twice the size everything can be read and used at ${width} by ${height}`, async () => {
+        const fits = async (what) => { const wide = await page.run('document.documentElement.scrollWidth'); must(wide <= width, `${what} is ${wide} pixels wide`); };
+        await go();
+        await page.until("document.readyState === 'complete' && document.fonts.status === 'loaded'");
+        must(!await page.run(is('live')), 'The words stand in 3D places that are too small for them.');
+        const { unseen } = await page.run(texts('main'));
+        must(unseen.length === 0, `Not to be seen: ${unseen.join(' | ')}`);
+        await fits('The landing page');
+        await page.goto(host.at + 'check/');
+        await page.until(READY);
+        await page.choose(photo);
+        await page.until(answered(''));
+        await pause(1500);
+        await fits('The checker');
+        await page.click('[data-undo]');
+        await page.until("document.querySelector('[data-undo]').textContent === 'Show it as sent'", 5);
       });
     });
   }

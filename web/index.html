@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-stage="(width >= 19em) and (height >= 18em)">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,8 +19,9 @@
   <script>
     {
       // Before the first paint: with 3D the page is a stage, without it a plain article with pictures.
-      const { classList } = document.documentElement;
-      if ('WebGL2RenderingContext' in window && !/[?&]still/.test(location.search)) classList.add('live');
+      // Larger text and tiny windows get the article too: a stage has a fixed place for its words, an article grows with them.
+      const root = document.documentElement, { classList } = root, text = parseFloat(getComputedStyle(root).fontSize);
+      if ('WebGL2RenderingContext' in window && text < 20 && matchMedia(root.dataset.stage).matches && !/[?&]still/.test(location.search)) classList.add('live');
       // It is the article too when the page's own script does not arrive, or is too new for this browser.
       addEventListener('error', ({ target }) => {
         if ((target === window || target.tagName === 'SCRIPT') && !document.querySelector('.sign[style]')) classList.remove('live');
@@ -68,7 +69,7 @@
     <section class="chapter" id="set">
       <div class="stage stage-set">
         <div class="words">
-          <h2>The wall never moved. Only the lens did.</h2>
+          <h2><span>The wall never moved.</span> <span>Only the lens did.</span></h2>
           <p>This room is 3.4 m deep, and it stays that way. A phone's 0.5x camera takes in more of the sides, so everything far away gets smaller. Nobody edited the photo.</p>
         </div>
         <div class="slot slot-print"><div class="photo" data-box="print"><img src="./stills/wide.webp" alt="The same room through a 0.5x lens: the far wall looks twice as far away." width="800" height="600" loading="lazy"></div></div>
@@ -92,7 +93,7 @@
     <section class="chapter" id="pull">
       <div class="stage stage-pull">
         <div class="words">
-          <h2>A fifth wider. Every line still straight.</h2>
+          <h2><span>A fifth wider.</span> <span>Every line still straight.</span></h2>
           <p>Stretch the file sideways and the walls stay straight, so a tool that checks lines sees nothing wrong. The pillows give it away. The outlines show how wide they were.</p>
         </div>
         <div class="slot slot-pull"><div class="photo" data-box="print"><img src="./stills/pull.webp" alt="A caliper holds the stretched photo. Its scale reads 1.2. Thin outlines on the pillows are narrower than the pillows." width="1200" height="800" loading="lazy"></div></div>

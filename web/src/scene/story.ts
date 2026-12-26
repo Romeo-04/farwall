@@ -249,3 +249,9 @@ export function timeAt(scroll: number, tops: readonly number[], ends: readonly n
   }
   return 0;
 }
+
+/** The way back: the scroll position of a moment in the story. */
+export function scrollAt(time: number, tops: readonly number[], ends: readonly number[]): number {
+  const i = clamp(Math.floor(time / 2), 0, tops.length - 1), left = time - 2 * i;
+  return left < 1 ? mix(tops[i], ends[i], left) : mix(ends[i], tops[i + 1] ?? ends[i], left - 1);
+}

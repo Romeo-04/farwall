@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { viewFromLens } from '../lib/geometry.ts';
-import { type Box, CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, timeAt, toTheWall, wallOf } from './story.ts';
+import { type Box, CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, scrollAt, timeAt, toTheWall, wallOf } from './story.ts';
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const layout: Layout = {
@@ -133,6 +133,13 @@ describe('scroll to story time', () => {
   const tops = [0, 1000, 3000], ends = [100, 2000, 3500];
   it.each([[0, 0], [50, 0.5], [100, 1], [550, 1.5], [1000, 2], [1500, 2.5], [2500, 3.5], [3500, 5], [9000, 5], [-40, 0]])(
     '%d px is %d', (scroll, time) => expect(timeAt(scroll, tops, ends)).toBeCloseTo(time));
+
+  it('finds the way back to every moment, also in a window of another shape', () => {
+    for (let time = 0; time <= 5; time += 0.125) {
+      expect(timeAt(scrollAt(time, tops, ends), tops, ends)).toBeCloseTo(time);
+      expect(timeAt(scrollAt(time, [0, 400, 1100], [150, 800, 1300]), [0, 400, 1100], [150, 800, 1300])).toBeCloseTo(time);
+    }
+  });
 });
 
 it('fits a shape into a box without leaving it', () => {

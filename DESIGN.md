@@ -65,6 +65,16 @@ variables from the page, so a colour is written once.
 - Wide screens: words on the left, the set on the right, the lens at the lower edge.
 - Phones: a portrait crop of the room fills the top, the words are short, and the photo and the lens
   sit side by side under the set.
+- Phones held sideways, and any window under 480 px high: words on the left in small type, the set on the
+  right, the headline beside the name. Nothing important sits below the first screen or under the notch.
+- Tablets held upright: the words in two columns on top, the picture or the chart across the whole width below them, the
+  lens at the foot.
+- Large text and tiny windows: from 20 px text on, or in a window smaller than any phone, the landing page is the article
+  with pictures. Words in a 3D place cannot grow, words in an article can. Its pictures and its chart grow with the words,
+  so a headline on a wall stays on the wall.
+- Every breakpoint counts in `em`, so a visitor with larger text gets the layout of a smaller window. One `em` there is
+  16 px, one `rem` on the page is 17 px.
+- The visitor keeps their place. A turned phone or another window size shows the same moment of the story.
 - A page never shows a button that does nothing. The landing page stands in its final place before any script is there,
   and it is an article with pictures when none comes. The checker needs its script, so it says when that is missing and
   offers to load it again.
