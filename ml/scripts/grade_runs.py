@@ -12,13 +12,15 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import sys
 
 import torch
 
-from farwall import exam, sources
-from farwall.model import OUTPUTS, Reader
-from farwall.teacher import Teacher
-from farwall.train import answers, open_kept
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+from farwall import exam, sources  # noqa: E402
+from farwall.model import OUTPUTS, Reader  # noqa: E402
+from farwall.teacher import Teacher  # noqa: E402
+from farwall.train import answers, open_kept  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHAPE = [OUTPUTS.index("shape"), OUTPUTS.index("shape_spread")]
@@ -29,7 +31,7 @@ TRIES = (  # The file in ml/runs, its kind, whether it reads whole photos too, a
     ("08/best.pt", Reader, True, "The small network again, 4,000 more steps with those practice pictures"),
     ("lab1/last.pt", Reader, False, "The small network, 10,000 more steps on the second look only"),
     ("teacher/best.pt", Teacher, False, "The teacher, 16,000 steps on the second look only"),
-    ("09/best.pt", Reader, True, "The small network, taught by the teacher"),
+    ("09/best.pt", Reader, True, "The small network after 19,500 more steps, taught by the teacher"),
 )
 
 

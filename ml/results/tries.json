@@ -1,0 +1,64 @@
+{
+ "lens_photos": 95,
+ "stretch_photos": 268,
+ "used": "09",
+ "tries": [
+  {
+   "run": "03",
+   "new": "The small network after 3,200 steps",
+   "numbers": 2516775,
+   "second_look": 0.7432056137224327,
+   "lens_miss": 0.10423890284805637,
+   "even_miss": 0.12115974000869997,
+   "stretch_rank": 0.7507100690576965
+  },
+  {
+   "run": "06",
+   "new": "The same after 17,200 steps",
+   "numbers": 2516775,
+   "second_look": 0.7928129873022945,
+   "lens_miss": 0.08193092224597986,
+   "even_miss": 0.09554912322511436,
+   "stretch_rank": 0.8026147248830474
+  },
+  {
+   "run": "07",
+   "new": "A larger network, 6,000 steps, with practice pictures whose pixels give nothing away",
+   "numbers": 8458263,
+   "second_look": 0.7442776787703275,
+   "lens_miss": 0.08868326935068449,
+   "even_miss": 0.11888725889586013,
+   "stretch_rank": 0.7543717977277791
+  },
+  {
+   "run": "08",
+   "new": "The small network again, 4,000 more steps with those practice pictures",
+   "numbers": 2516775,
+   "second_look": 0.7724298284695923,
+   "lens_miss": 0.08025637937712449,
+   "even_miss": 0.09905898157511603,
+   "stretch_rank": 0.7812151926932501
+  },
+  {
+   "run": "lab1",
+   "new": "The small network, 10,000 more steps on the second look only",
+   "numbers": 2516775,
+   "second_look": 0.7948875027845845
+  },
+  {
+   "run": "teacher",
+   "new": "The teacher, 16,000 steps on the second look only",
+   "numbers": 24986498,
+   "second_look": 0.8374359545555803
+  },
+  {
+   "run": "09",
+   "new": "The small network after 19,500 more steps, taught by the teacher",
+   "numbers": 2516775,
+   "second_look": 0.7873552016039207,
+   "lens_miss": 0.060150022538723924,
+   "even_miss": 0.0783648975785716,
+   "stretch_rank": 0.7979505457785698
+  }
+ ]
+}
