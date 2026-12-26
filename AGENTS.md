@@ -7,10 +7,14 @@ sideways. It runs in the browser. The photo never leaves the device.
 
 | Path | What it holds |
 |---|---|
-| `docs/` | Design, methods, plan, results, data card, model card, decisions |
-| `ml/` | The Python package that trains, tests and exports the model |
+| `docs/` | Goal, architecture, methods, plan, evaluation, data card, model card, decisions |
+| `ml/farwall/` | The Python package that trains, tests and exports the model |
+| `ml/scripts/` | What is run by hand: downloads, the final test, the tables in the documents |
+| `ml/results/` | What the scripts found. The site and the documents take their numbers from here |
 | `web/` | The site: the 3D landing page and the photo checker |
-| `contract/` | Worked examples and the model's description, read by both `ml/` and `web/` |
+| `web/checks/` | Uses the built site as a visitor does, in a real browser |
+| `contract/` | The exported model, its description, and worked examples that both `ml/` and `web/` must get right |
+| `scene/` | The Blender scripts that build the 3D room |
 
 ## Words
 
@@ -30,8 +34,10 @@ Use these words in code, docs and on screen. One word for one thing.
 - A fact has one owner. The formulas live in `ml/farwall/geometry.py` and `web/src/lib/geometry.ts`,
   and both must pass `contract/geometry-cases.json`.
 - Test photos come from photographers that are not in the training set. Never tune on them.
-- Every number on the site comes from a file written by the evaluation script. Do not type results by
-  hand.
+- Every number on the site comes from a file written by a script. Do not type results by hand. The tables in the
+  README, the evaluation and the model card are written by `ml/scripts/write_tables.py`.
+- After an export, run what the README lists under "A new model". The build stops when results belong to another
+  model.
 - Photos and training runs stay in `ml/data/` and `ml/runs/`, which git ignores.
 - On screen, describe the lens. Never accuse the person who took the photo.
 - A change to a screen follows `DESIGN.md`.
