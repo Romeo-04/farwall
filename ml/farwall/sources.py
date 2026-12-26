@@ -83,10 +83,9 @@ def few_each(rows, most: int) -> list[dict]:
     taken = collections.Counter()
     kept = []
     for row in rows:
-        person = person_of(row["author"])
-        if taken[person] < most:
+        if taken[person(row)] < most:
             kept.append(row)
-        taken[person] += 1
+        taken[person(row)] += 1
     return kept
 
 

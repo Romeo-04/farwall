@@ -12,7 +12,7 @@ class Photos:
 
     def grade(self, ask):
         self.whole = ask(None)
-        return dict(lens_miss=0.08, even_miss=0.1, stretch_rank=0.8, wide_rank=0.97, score=0.18)
+        return dict(lens_miss=0.08, few_each_miss=0.09, even_miss=0.1, stretch_rank=0.8, wide_rank=0.97, score=0.18)
 
     def grade_parts(self, ask):
         self.parts = ask(None)
@@ -22,7 +22,7 @@ class Photos:
 def test_a_network_for_whole_photos_is_graded_twice():
     photos = Photos()
     marks = grade_runs.grade(lambda pictures: np.arange(7.0)[None], photos, whole=True)
-    assert marks == dict(second_look=0.79, lens_miss=0.08, even_miss=0.1, stretch_rank=0.8)
+    assert marks == dict(second_look=0.79, lens_miss=0.08, few_each_miss=0.09, even_miss=0.1, stretch_rank=0.8)
     assert photos.whole.tolist() == [[0, 1, 2, 3, 4, 5, 6]]
     assert photos.parts.tolist() == [[1, 6]], "for its second look, only the shape and its spread count"
 

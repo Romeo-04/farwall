@@ -17,6 +17,7 @@ from . import data, metrics, reading, sources
 
 RESULTS = pathlib.Path(__file__).parents[1] / "results"
 STRETCHES = (1.0, 1.1, 1.2, 1.3)
+MOST_EACH = 3  # Photos of one person in the final test, so nobody's style decides a score.
 
 
 def final_test(root: pathlib.Path, practice=False) -> tuple[dict, pathlib.Path]:
@@ -125,7 +126,9 @@ class Validation:
         truth, (lens, lens_spread), (off, shape_spread), once, lean = self.errors(ask)
         miss, wide = np.exp(np.abs(lens)) - 1, truth <= 20
         shape = np.concatenate([off[1.0], off[1.2]])
-        return dict(lens_miss=float(np.median(miss)), even_miss=metrics.even_miss(np.exp(lens) * truth, truth),
+        few = {row["id"] for row in sources.few_each(self.rows, MOST_EACH)}
+        return dict(lens_miss=float(np.median(miss)), few_each_miss=float(np.median(miss[[row["id"] in few for row in self.rows]])),
+                    even_miss=metrics.even_miss(np.exp(lens) * truth, truth),
                     within_25=float((miss <= 0.25).mean()),
                     wide_rank=metrics.ranking(-(lens + np.log(truth))[wide], -(lens + np.log(truth))[~wide]),
                     lens_lean=float(np.median(lens)),

@@ -49,3 +49,13 @@ def test_a_reader_of_shapes_is_graded_by_the_parts_it_sees(monkeypatch):
 
     assert check.grade_parts(perfect, group=2) == dict(score=0, stretch_rank=1, stretch_rank_middle=1)
     assert check.grade_parts(blind) == dict(score=0.5, stretch_rank=0.5, stretch_rank_middle=0.5)
+
+
+def test_nobody_counts_for_more_than_three_photos(monkeypatch):
+    """One photographer with many easy photos makes every reader look good. The final test does not allow that."""
+    busy, others = [dict(id=i, grp="busy") for i in range(20)], [dict(id=20 + i, grp=f"person {i}") for i in range(10)]
+    check = exam.Validation(None, dict(val=busy + others, plain_val=[]))
+    off, lens = {1.0: np.zeros(4), 1.2: np.ones(4)}, np.log([1.01] * 20 + [1.2] * 10)
+    monkeypatch.setattr(check, "errors", lambda ask: (np.resize([13.0, 22, 27, 50], 30), (lens, np.ones(30)), (off, np.ones(8)), off, dict(slope=1.0)))
+    marks = check.grade(None)
+    assert marks["lens_miss"] == pytest.approx(0.01) and marks["few_each_miss"] == pytest.approx(0.2)

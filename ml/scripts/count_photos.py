@@ -23,7 +23,8 @@ RESULTS = pathlib.Path(__file__).parents[1] / "results"
 def count_one(rows):
     noted = [r.get("license") or "not noted" for r in rows]
     licences = collections.Counter("CC BY 2.0" if n == OPEN_IMAGES else n for n in noted)
-    found = dict(photos=len(rows), people=len({sources.person(r) for r in rows}), licences=dict(licences.most_common()))
+    people = collections.Counter(sources.person(r) for r in rows)
+    found = dict(photos=len(rows), people=len(people), most_by_one=max(people.values(), default=0), licences=dict(licences.most_common()))
     lenses = [r["f35"] for r in rows if r.get("f35")]
     if lenses:
         kinds = np.bincount(np.searchsorted(list(metrics.KINDS.values()), lenses), minlength=len(metrics.KINDS))

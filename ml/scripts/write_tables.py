@@ -102,10 +102,10 @@ def tries(results) -> str:
     def line(one):
         used = one["run"] == log["used"]
         return [f"**{one['new']} (in use)**" if used else one["new"], f"{one['numbers'] / 1e6:.1f} M",
-                *(say(one[name]) if name in one else "not asked" for name, say in (("lens_miss", percent), ("even_miss", percent), ("stretch_rank", rank))),
+                *(say(one[name]) if name in one else "not asked" for name, say in (("lens_miss", percent), ("few_each_miss", percent), ("even_miss", percent), ("stretch_rank", rank))),
                 rank(one["second_look"])]
-    return table(["What was tried", "Numbers in the network", "Typical miss of the lens", "Averaged over four kinds of lens",
-                  "Widened by 20%, both looks", "Widened by 20%, second look alone"], [line(one) for one in log["tries"]])
+    return table(["What was tried", "Numbers in the network", "Typical miss of the lens", "At most three photos of each photographer",
+                  "Averaged over four kinds of lens", "Widened by 20%, both looks", "Widened by 20%, second look alone"], [line(one) for one in log["tries"]])
 
 
 TABLES = dict(targets=targets, photos=photos, lens=lens, kinds=kinds, stretch=stretch, verdict=verdict, ways=ways, doubt=doubt, tries=tries)

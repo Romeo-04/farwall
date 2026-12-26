@@ -2,6 +2,7 @@
  "known": {
   "photos": 1364,
   "people": 549,
+  "most_by_one": 33,
   "licences": {
    "CC BY-SA 4.0": 683,
    "CC BY-SA 3.0": 136,
@@ -36,6 +37,7 @@
  "val": {
   "photos": 95,
   "people": 32,
+  "most_by_one": 35,
   "licences": {
    "CC BY-SA 4.0": 61,
    "CC0": 10,
@@ -58,6 +60,7 @@
  "val_other": {
   "photos": 93,
   "people": 54,
+  "most_by_one": 8,
   "licences": {
    "CC BY-SA 4.0": 47,
    "CC0": 16,
@@ -80,6 +83,7 @@
  "test": {
   "photos": 299,
   "people": 128,
+  "most_by_one": 58,
   "licences": {
    "CC BY-SA 4.0": 100,
    "CC BY 4.0": 77,
@@ -107,6 +111,7 @@
  "test_other": {
   "photos": 247,
   "people": 128,
+  "most_by_one": 14,
   "licences": {
    "CC BY-SA 4.0": 110,
    "CC BY 4.0": 43,
@@ -132,6 +137,7 @@
  "plain_val": {
   "photos": 268,
   "people": 200,
+  "most_by_one": 2,
   "licences": {
    "CC BY 2.0": 268
   }
@@ -139,6 +145,7 @@
  "plain_test": {
   "photos": 229,
   "people": 177,
+  "most_by_one": 2,
   "licences": {
    "CC BY 2.0": 229
   }
@@ -146,6 +153,7 @@
  "plain": {
   "photos": 9296,
   "people": 4462,
+  "most_by_one": 17,
   "licences": {
    "CC BY 2.0": 9296
   }
@@ -153,6 +161,7 @@
  "other": {
   "photos": 3742,
   "people": 3004,
+  "most_by_one": 9,
   "licences": {
    "CC BY 2.0": 3742
   }
@@ -160,6 +169,7 @@
  "rounds": {
   "photos": 974,
   "people": 101,
+  "most_by_one": 298,
   "licences": {
    "CC0": 417,
    "CC BY-SA 4.0": 319,
@@ -179,6 +189,7 @@
  "rounds_val": {
   "photos": 114,
   "people": 32,
+  "most_by_one": 38,
   "licences": {
    "CC0": 45,
    "CC BY-SA 4.0": 43,
@@ -195,6 +206,7 @@
  "lens_test": {
   "photos": 139,
   "people": 100,
+  "most_by_one": 3,
   "licences": {
    "CC BY-SA 4.0": 45,
    "CC BY 2.0": 26,
@@ -220,6 +232,7 @@
  "stretch_test": {
   "photos": 179,
   "people": 145,
+  "most_by_one": 2,
   "licences": {
    "CC BY 2.0": 179
   }

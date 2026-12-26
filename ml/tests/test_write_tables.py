@@ -15,7 +15,7 @@ RESULTS = dict(
     ways=dict(once=dict(miss=0.1, stretch_rank=0.77), mirrored=dict(miss=0.095, stretch_rank=0.78)),
     doubt=dict(no_rooms_known=0.87, rooms_refused=0.03),
     tries=dict(lens_photos=95, stretch_photos=268, used="06", tries=[
-        dict(run="06", new="The small network", numbers=2_540_000, lens_miss=0.08, even_miss=0.1, stretch_rank=0.804, second_look=0.8),
+        dict(run="06", new="The small network", numbers=2_540_000, lens_miss=0.08, few_each_miss=0.09, even_miss=0.1, stretch_rank=0.804, second_look=0.8),
         dict(run="teacher", new="The teacher", numbers=24_990_000, second_look=0.837)]))
 
 
@@ -40,8 +40,8 @@ def test_a_tool_without_an_answer_says_so():
 
 def test_the_log_shows_which_network_is_in_use_and_what_a_teacher_cannot_do():
     used, teacher = tables.tries(RESULTS).splitlines()[2:]
-    assert used == "| **The small network (in use)** | 2.5 M | 8.0% | 10.0% | 0.804 | 0.800 |"
-    assert teacher == "| The teacher | 25.0 M | not asked | not asked | not asked | 0.837 |"
+    assert used == "| **The small network (in use)** | 2.5 M | 8.0% | 9.0% | 10.0% | 0.804 | 0.800 |"
+    assert teacher == "| The teacher | 25.0 M | not asked | not asked | not asked | not asked | 0.837 |"
 
 
 def test_only_the_marked_places_change():
@@ -58,7 +58,6 @@ def test_a_misspelled_place_is_not_passed_over():
         tables.fill("<!-- table: lens -->\nno end\n", RESULTS)
 
 
-@pytest.mark.skipif(not all(file.exists() for file in tables.RESULTS), reason="the final test has not been run")
 @pytest.mark.parametrize("name", tables.DOCUMENTS)
 def test_the_documents_hold_the_numbers_of_the_final_test(name):
     text = (tables.ROOT / name).read_text(encoding="utf8")

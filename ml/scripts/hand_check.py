@@ -27,7 +27,6 @@ RULE = (
     "lobbies, lounges and other halls, churches, stairways and corridors; museum displays, shops, casinos and vehicles; "
     "adverts, collages, scans of old prints and pictures made by a computer; fisheye pictures and framed pictures."
 )
-MOST_EACH = 3  # Photos per person, so nobody's style decides a score.
 ACROSS, DOWN, CELL = 8, 6, (250, 188)
 
 
@@ -69,12 +68,12 @@ def keep(root, not_rooms):
     for number, (test, row) in enumerate(candidates(root)):
         # Both lists come from people who are in no other list. The order is random, so the first three are too.
         person = sources.person(row)
-        if number in out or taken.get(person, 0) >= MOST_EACH:
+        if number in out or taken.get(person, 0) >= exam.MOST_EACH:
             continue
         taken[person] = taken.get(person, 0) + 1
         license = (credits[row["id"]] if test == "lens" else row)["license"]
         kept[test].append(dict(id=row["id"], page=page_of(test, row), license=license))
-    found = dict(rule=RULE, most_each=MOST_EACH, checked=len(candidates(root)), not_rooms=len(out),
+    found = dict(rule=RULE, most_each=exam.MOST_EACH, checked=len(candidates(root)), not_rooms=len(out),
                  people={t: len({sources.person(r) for k, r in candidates(root)
                                  if k == t and r["id"] in {p["id"] for p in kept[t]}}) for t in kept}, **kept)
     target = pathlib.Path(__file__).parents[1] / "results" / "test-photos.json"

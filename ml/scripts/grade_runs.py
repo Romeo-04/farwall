@@ -47,7 +47,7 @@ def grade(ask, photos, whole: bool) -> dict:
     marks = dict(second_look=photos.grade_parts(shapes)["stretch_rank"])
     if whole:
         found = photos.grade(ask)
-        marks |= {name: found[name] for name in ("lens_miss", "even_miss", "stretch_rank")}
+        marks |= {name: found[name] for name in ("lens_miss", "few_each_miss", "even_miss", "stretch_rank")}
     return marks
 
 
