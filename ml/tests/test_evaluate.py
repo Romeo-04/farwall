@@ -21,7 +21,8 @@ def few_draws(monkeypatch):
 
 def photos():
     lens = [dict(id=i, f35=mm, grp=f"person {i // 2}") for i, mm in enumerate(LENSES)]
-    return dict(lens=lens, stretch=[dict(id=f"room {i}", author=f"Someone {i}") for i in range(4)], other=[{}, {}])
+    return dict(lens=lens, stretch=[dict(id=f"room {i}", author=f"Someone {i}") for i in range(4)],
+                other=[dict(id=i, f35=26, grp="person 9") for i in (7, 8)])
 
 
 def farwall(read=LENSES, stretches=lambda s, i: s + i / 1000):
@@ -49,8 +50,17 @@ def test_right_answers_get_the_best_scores():
     assert lens["wide_rank"][0] == 1 and (lens["wide_found"], lens["wide_wrongly"]) == (2, 0)
     assert lens["in_range"][0] == 1
     assert page["stretch"]["farwall"][0] == 1
+    assert page["model"] == ABOUT["sha256"], "the site refuses results of another model"
     assert page["called_wider"] == {"1.0": 0, "1.1": 0, "1.2": 1, "1.3": 1}
     assert full["doubt"] == dict(no_rooms_known=0.5, rooms_refused=0)
+    assert (full["counts"]["no_rooms"], full["counts"]["no_rooms_people"]) == (2, 1)
+
+
+def test_every_kind_of_lens_gets_a_miss_of_its_own():
+    full, _ = evaluate.score(photos(), dict(farwall=farwall(read=[13, 14, 13, 26, 24, 100])), ABOUT)
+    lens = full["lens"]["farwall"]
+    assert lens["by_kind"] == {"very wide": [0, 2], "wide": [0, 1], "normal": [0.5, 2], "long": [1, 1]}
+    assert lens["even_miss"][0] == pytest.approx((0 + 0 + 0.5 + 1) / 4)
 
 
 def test_a_tool_is_scored_by_photo_and_not_by_order():

@@ -2,8 +2,9 @@
 
     python scripts/evaluate.py data ask          Farwall reads every test file: results/answers/farwall.json
     python scripts/evaluate.py data score        all scores: results/test.json and results/page.json
+    python scripts/write_tables.py               the same numbers, as tables in the documents
 
-`scripts/rivals.py` asks the free tools about the same files in between. With `--practice` everything uses
+`scripts/rivals.py` asks the free tools about the same files after the first step. With `--practice` everything uses
 the validation photos and lands in `runs/practice/`: that is for trying the scripts, and for nothing else.
 """
 
@@ -72,6 +73,7 @@ def score_lens(truth, people, read, low=None, high=None) -> dict:
     wide, said = truth <= VERY_WIDE, read <= VERY_WIDE
     out = dict(miss=with_range(lambda r, t: np.median(metrics.miss(r, t)), read, truth, groups=people),
                even_miss=with_range(metrics.even_miss, read, truth, groups=people),
+               by_kind={kind: [round(median, 4), count] for kind, (median, count) in metrics.miss_by_kind(read, truth).items()},
                within_25=round(float((metrics.miss(read, truth) <= 0.25).mean()), 4),
                wide_rank=with_range(lambda r, w: metrics.ranking(-r[w], -r[~w]), read, wide, groups=people),
                wide_found=int((wide & said).sum()), wide_wrongly=int((~wide & said).sum()))
@@ -120,12 +122,14 @@ def score(photos, answers: dict, about) -> tuple[dict, dict]:
                        stretch_rank=metrics.ranking(read(ours, name)[1.2], read(ours, name)[1.0])) for name in WAYS}
     refused = [not line["is_room"] for line in ours["lens"]]
     counts = dict(lens_photos=len(truth), lens_people=len(set(people)), very_wide=int((truth <= VERY_WIDE).sum()),
-                  stretch_photos=len(rows), stretch_people=len(set(owners)), no_rooms=len(ours["no_rooms_known"]))
+                  stretch_photos=len(rows), stretch_people=len(set(owners)), no_rooms=len(ours["no_rooms_known"]),
+                  no_rooms_people=len({sources.person(r) for r in photos["other"]}))
     sizes = {name: a["bytes"] for name, a in answers.items()}
-    full = dict(model=dict(sha256=ours["model"], **about["made_from"]), counts=counts, bytes=sizes, lens=lens, stretch=stretch,
+    names = {name: a["tool"] for name, a in answers.items()}
+    full = dict(model=dict(sha256=ours["model"], **about["made_from"]), counts=counts, names=names, bytes=sizes, lens=lens, stretch=stretch,
                 verdicts=verdicts, ways=ways, doubt=dict(no_rooms_known=float(np.mean(ours["no_rooms_known"])), rooms_refused=float(np.mean(refused))))
     order = np.argsort(truth, kind="stable")
-    page = dict(counts=counts, bytes=sizes, names={name: a["tool"] for name, a in answers.items()},
+    page = dict(model=ours["model"], counts=counts, bytes=sizes, names=names,
                 lens={name: {k: s[k] for k in ("miss", "even_miss", "wide_rank", "wide_found", "wide_wrongly")} for name, s in lens.items()},
                 in_range=lens["farwall"]["in_range"], stretch={name: s["1.2"]["rank"] for name, s in stretch["all"].items()},
                 called_wider={s: v[0] for s, v in verdicts["called_wider"].items()},

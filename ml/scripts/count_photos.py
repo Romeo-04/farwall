@@ -16,7 +16,6 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from farwall import data, metrics, sources  # noqa: E402
 
-KINDS = ("very wide", "wide", "normal", "long")
 OPEN_IMAGES = "https://creativecommons.org/licenses/by/2.0/"  # How that list writes its one licence.
 RESULTS = pathlib.Path(__file__).parents[1] / "results"
 
@@ -27,8 +26,8 @@ def count_one(rows):
     found = dict(photos=len(rows), people=len({sources.person(r) for r in rows}), licences=dict(licences.most_common()))
     lenses = [r["f35"] for r in rows if r.get("f35")]
     if lenses:
-        kinds = np.bincount(np.searchsorted(metrics.KINDS, lenses), minlength=len(KINDS))
-        found |= dict(shortest_mm=min(lenses), longest_mm=max(lenses), kinds=dict(zip(KINDS, kinds.tolist())))
+        kinds = np.bincount(np.searchsorted(list(metrics.KINDS.values()), lenses), minlength=len(metrics.KINDS))
+        found |= dict(shortest_mm=min(lenses), longest_mm=max(lenses), kinds=dict(zip(metrics.KINDS, kinds.tolist())))
     return found
 
 
