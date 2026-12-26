@@ -24,6 +24,7 @@ export class ModelRoom {
   private running = false;
   private before = 0;
   private played = false;
+  private soon = 0;
 
   constructor(private readonly root: HTMLElement, private readonly calm: MediaQueryList) {
     this.canvas = root.querySelector('canvas')!;
@@ -36,7 +37,7 @@ export class ModelRoom {
     new IntersectionObserver(([seen]) => {
       if (seen.intersectionRatio < 0.9 || this.played || this.root.hidden || !this.miniature || calm.matches) return;
       this.played = true;
-      setTimeout(() => this.go(true), 500);
+      this.soon = window.setTimeout(() => this.go(true), 500);
     }, { threshold: [0, 0.9] }).observe(this.canvas);
   }
 
@@ -60,6 +61,7 @@ export class ModelRoom {
   }
 
   private start() {
+    clearTimeout(this.soon);
     this.root.hidden = !this.miniature || Math.abs(depthFactor(this.lens) - 1) < ALIKE;
     this.played = false;
     this.looks.jump(0);
@@ -68,6 +70,7 @@ export class ModelRoom {
   }
 
   private go(looks: boolean) {
+    clearTimeout(this.soon); // Whoever chose first keeps their choice.
     this.choose(looks);
     this.looks.goal = looks ? 1 : 0;
     this.wake();

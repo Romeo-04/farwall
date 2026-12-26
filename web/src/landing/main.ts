@@ -78,7 +78,12 @@ function giveUp(reason: unknown) {
 function openingMove(ring: Ring) {
   const began = performance.now(), away = 1300, rest = 500, back = 1500;
   const step = (stamp: number) => {
-    if (touched || scrollY > 40) return;
+    if (touched) return;
+    if (scrollY > 40) { // Whoever moves on finds the lens as it was.
+      asked.lens = NORMAL;
+      ring.set(NORMAL);
+      return wake();
+    }
     const t = stamp - began, out = t < away + rest ? ease(t / away) : 1 - ease((t - away - rest) / back);
     asked.lens = shown.lens = mixRatio(NORMAL, 13, out);
     ring.set(asked.lens);

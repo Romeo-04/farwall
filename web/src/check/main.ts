@@ -249,7 +249,10 @@ one('.skip').addEventListener('click', (event) => {
 });
 
 const copy = one('[data-copy]'), copyWords = copy.textContent, message = one('[data-message]');
+let copied = 0;
 copy.addEventListener('click', async () => {
+  clearTimeout(copied);
+  copy.style.minWidth = `${copy.offsetWidth}px`; // A shorter word does not make it shrink.
   try {
     await navigator.clipboard.writeText(message.textContent!);
     copy.textContent = 'Copied';
@@ -257,5 +260,5 @@ copy.addEventListener('click', async () => {
     getSelection()?.selectAllChildren(message);
     copy.textContent = 'Selected. Now copy it';
   }
-  setTimeout(() => { copy.textContent = copyWords; }, 2500);
+  copied = window.setTimeout(() => { copy.textContent = copyWords; }, 2500);
 });

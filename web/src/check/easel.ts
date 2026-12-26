@@ -150,7 +150,9 @@ export class Easel {
   private turn(lens: number) {
     if (!this.reading) return;
     const read = this.reading.lens.value, home = lens <= Math.round(read) + 0.01;
-    this.turned.jump(Math.log(home ? read : lens));
+    const to = Math.log(home ? read : lens);
+    if (this.turned.at === this.turned.goal) this.turned.jump(to); // One to one with the finger.
+    else this.turned.goal = to; // Still coming in: it catches up without a jump.
     this.zoom.jump(home ? 1 : Math.max(1, lens / read));
     this.sure.goal = home ? 1 : 0;
     this.say(home ? Math.round(read) : lens);

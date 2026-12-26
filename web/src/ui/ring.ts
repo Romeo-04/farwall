@@ -37,13 +37,14 @@ export function ringOf(box: HTMLElement, { radius, calm, words, turned }: Hand):
   };
 
   box.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || held >= 0) return;
+    if (event.button !== 0 || (held >= 0 && !event.isPrimary)) return; // A second finger. A new first one takes over.
     cancelAnimationFrame(running);
     held = event.pointerId;
     box.setPointerCapture(held);
     from = { x: event.clientX, angle: angleOf(lens) };
     last = { x: event.clientX, time: event.timeStamp };
     speed = 0;
+    turned(lens); // A hand on the ring ends any move that the page makes with it.
   });
   box.addEventListener('pointermove', (event) => {
     if (event.pointerId !== held) return;
