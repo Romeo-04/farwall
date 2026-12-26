@@ -3,6 +3,8 @@
 /* ---------------------------------------------------------------- without 3D: a page with pictures */
 
 #scene, .tags, .marks { display: none; }
+/* A little haze, so that the menu can be read on any part of the photo behind it. */
+.top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--paper), transparent); opacity: 0.45; }
 .stage { padding: var(--s16) var(--edge); }
 .words { max-width: 27rem; }
 .words h2 { margin-bottom: var(--s4); }
@@ -185,16 +187,9 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .live #scene { display: block; position: fixed; inset: 0; z-index: 0; width: 100%; height: 100lvh; opacity: 0; }
 .live.drawn #scene { opacity: 1; }
 .live .top { position: fixed; }
-.live .top::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--paper);
-  opacity: 0;
-  transition: opacity var(--quick);
-}
-.live .top.solid::before { opacity: 1; }
+.live .top::before { opacity: 0; transition: opacity var(--quick); }
+.live .top.over-photo::before { opacity: 0.45; }
+.live .top.solid::before { background: var(--paper); opacity: 1; }
 
 .live .chapter { position: relative; z-index: 1; height: 200svh; }
 .live #wall { height: 135svh; }
@@ -209,6 +204,7 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .live .stage.here .words, .live .stage.here .start, .live .stage.here .lens { pointer-events: auto; }
 .live .photo img, .live .set img, .live .lens img { display: none; }
 .live:not(.drawn) .stage-wall.here .photo img { display: block; }
+.live .stage:not(.here) { --shown: 0; } /* Until the script gives every line its own. */
 .live .words, .live .start, .live .lead { opacity: var(--shown, 1); }
 .live .words { translate: 0 calc(var(--away, 0) * 1px); }
 
@@ -245,12 +241,17 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
   height: var(--sign-foot);
   margin: 0;
   font-size: var(--sign-size, 100px);
-  letter-spacing: -0.02em;
   line-height: 1;
   white-space: nowrap;
   transform-origin: 0 0;
   pointer-events: none;
 }
+.live .sign span:not(:last-child) { letter-spacing: -0.02em; }
+/* Until the script paints it on the wall it stands in the same place, worked out from the photo's box.
+   `--m` is one metre on that wall. The rest is `wallOf`, SIGN and `fitSign`, in metres. */
+.live .sign:not([style]) { position: static; grid-area: 1 / 1 / 2 / -1; place-self: stretch; container-type: size; width: auto; height: auto; }
+.live .sign:not([style]) span { --m: calc(hypot(100cqw, 100cqh) / 5.658); font-size: min(0.2958 * var(--m), (0.1086 * var(--m) + 50cqh - var(--roof, 76px)) / 3); }
+.live .sign:not([style]) span:last-child { margin-bottom: calc(50cqh - 0.1492 * var(--m)); }
 
 .live .stage-set, .live .stage-pull, .live .stage-read {
   display: grid;

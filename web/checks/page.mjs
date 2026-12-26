@@ -284,21 +284,25 @@ try {
     });
   });
 
-  const readable = `(() => {
-    const seen = (element) => { const box = element.getBoundingClientRect(), look = getComputedStyle(element); return box.width > 0 && box.height > 0 && look.visibility !== 'hidden' && Number(look.opacity) > 0.9; };
-    const all = [...document.querySelectorAll('main h1, main h2, main p')].filter((one) => one.textContent.trim() && !one.closest('noscript'));
-    return { title: seen(document.querySelector('main h1')), words: all.filter(seen).length, of: all.length };
+  /** Which headings and paragraphs inside `where` can be seen, and which not. */
+  const texts = (where) => `(() => {
+    const seen = (one) => one.getBoundingClientRect().height > 0 && one.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const all = [...document.querySelectorAll('${where} :is(h1, h2, p)')].filter((one) => one.textContent.trim() && !one.closest('noscript, [hidden]'));
+    const said = (some) => some.map((one) => one.textContent.trim().slice(0, 30));
+    return { seen: said(all.filter(seen)), unseen: said(all.filter((one) => !seen(one))) };
   })()`;
-  await visit(browser, '', {}, async (page, host, go) => {
-    await check('P4 the landing page is readable when its 3D part cannot load', async () => {
-      host.fails = /assets\/(live|studio|caliper|tools)-/;
-      await go();
-      await page.until("document.readyState === 'complete' && !document.documentElement.classList.contains('live')", 15);
-      const { title, words, of } = await page.run(readable);
-      must(title && words >= of - 1, `Title ${title}, ${words} of ${of} texts to be seen`);
-      return `${words} of ${of} texts`;
+  for (const [what, files] of [['3D part', /assets\/(live|studio|three|tools)/], ['script', /\.js$/]]) {
+    await visit(browser, '', {}, async (page, host, go) => {
+      await check(`P4 the landing page is readable when its ${what} cannot load`, async () => {
+        host.fails = files;
+        await go();
+        await page.until(`document.readyState === 'complete' && !${is('live')}`, 15);
+        const { seen, unseen } = await page.run(texts('main'));
+        must(unseen.length === 0, `Not to be seen: ${unseen.join(' | ')}`);
+        return `${seen.length} texts`;
+      });
     });
-  });
+  }
   await visit(browser, 'check/', {}, async (page, host, go) => {
     await check('P4 the checker answers while its 3D part is still on its way', async () => {
       host.holds = /assets\/(three|studio|tools|bench|miniature)/;
@@ -312,6 +316,32 @@ try {
       return lens;
     });
   });
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await visit(browser, '', { width, height, touch: width < 900, calm: true }, async (page, host, go) => {
+      await check(`P4 before the script arrives, the photo and its headline are in place at ${width} by ${height}`, async () => {
+        const lines = `[...document.querySelectorAll('.sign span')].flatMap((line) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(line);
+          const { x, y, width, height } = letters.getBoundingClientRect();
+          return [x, y, width, height];
+        })`;
+        host.holds = /\.js$/;
+        await go();
+        await page.until("document.querySelector('.stage-wall .photo img').naturalWidth > 0 && document.fonts.check('20px \"Science Gothic Variable\"')", 15);
+        const menu = "[...document.querySelectorAll('.top :is(a, button)')].filter((one) => one.checkVisibility({ visibilityProperty: true })).map((one) => one.textContent.trim()).join(', ')";
+        const early = await page.run(lines), first = await page.run(menu), { seen } = await page.run(texts('.stage'));
+        must(seen[0].startsWith('Is this room') && seen.length <= 4, `On top of each other: ${seen.join(' | ')}`);
+        host.holds = null;
+        await page.until(is('drawn'));
+        await pause(300);
+        const late = await page.run(lines), moved = Math.max(...late.map((value, i) => Math.abs(value - early[i])));
+        must(moved < 2, `It jumped by ${moved.toFixed(1)} pixels: ${early.map(Math.round)}, then ${late.map(Math.round)}`);
+        const then = await page.run(menu);
+        must(first === then, `The menu was ${first}, then ${then}`);
+        return `it moved by ${moved.toFixed(2)} pixels`;
+      });
+    });
+  }
   await visit(browser, '', { scripts: false }, async (page, _, go) => {
     await check('P4 the landing page is readable without scripts', async () => {
       await go();
