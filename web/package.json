@@ -10,7 +10,8 @@
     "preview": "vite preview --port 5191 --strictPort",
     "test": "vitest run",
     "check": "tsc --noEmit",
-    "check:page": "node checks/page.mjs"
+    "check:page": "node checks/page.mjs",
+    "stills": "node stills.mjs"
   },
   "dependencies": {
     "@fontsource-variable/science-gothic": "5.3.1",

@@ -33,6 +33,9 @@ npx gltf-transform meshopt BAKE_DIR/welded.glb public/set/room.glb --level high 
 For a colour change, edit `grade.py` and rerun `finish.py` alone. For a fast try, add
 `--samples 6 --scale 0.125` to the bake.
 
+The site shows this room in still pictures too: on the page without 3D, and when a link is shared. After a change here
+or in `web/src/scene/`, run `npm run stills` in `web/`. It draws them all again.
+
 ## Easy to get wrong
 
 - Blender counts y into the room and z up. The site counts y up and −z into the room.

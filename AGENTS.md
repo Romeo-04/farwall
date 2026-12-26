@@ -46,6 +46,7 @@ cd web && npm run dev
 cd web && npm test
 cd web && npm run build
 cd web && npm run check:page   # after a build: uses the site as a visitor does
+cd web && npm run stills       # after a change to the 3D room: draws the still pictures again
 ```
 
 ## Authority

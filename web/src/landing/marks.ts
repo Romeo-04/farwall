@@ -1,12 +1,16 @@
 /** Thin lines over the photo: how wide the pillows were, and which parts the model looks at again. */
 import { naturalParts } from '../lib/look.ts';
-import { PHONE_SHAPE, type Pose, clamp, ease, mix } from '../scene/story.ts';
+import { type Box, PHONE_SHAPE, type Pose, clamp, ease, mix } from '../scene/story.ts';
 
 /** Both front pillows, traced on the baked photo at 26 mm. Shares of its width and height, from the pillow's own middle. */
 const PILLOWS = [
   { x: 0.4025, y: 0.7207, outline: 'M-.0665-.0574-.0365-.0597-.0075-.0560.0225-.0574.0865-.0614.0800-.0214.0745.0080.0795.0546.0445.0473.0005.0333-.0365.0486-.0855.0546-.0735.0146-.0665-.0214Z' },
   { x: 0.6005, y: 0.7207, outline: 'M-.0865-.0614-.0365-.0560.0135-.0574.0685-.0620.0665-.0294.0735.0106.0875.0546.0425.0486.0005.0333-.0405.0473-.0815.0560-.0765.0080-.0795-.0214Z' },
 ];
+
+/** The outlines over a pulled photo: each path and the matrix that puts it there. The height stays, so this is how wide a pillow was before. */
+export const pillowsOver = (print: Box) => PILLOWS.map(({ x, y, outline }) => (
+  { outline, at: [print.height * PHONE_SHAPE, 0, 0, print.height, print.x + x * print.width, print.y + y * print.height] }));
 
 export interface Marks { draw(pose: Pose): void }
 
@@ -23,11 +27,9 @@ export function marksOver(svg: SVGSVGElement, guess: number): Marks {
 
   return {
     draw({ print, outline, looks, told }) {
-      pillows.forEach((shape, i) => {
-        const { x, y } = PILLOWS[i];
-        shape.style.opacity = String(outline);
-        // The height stays, so this is how wide the pillow was before the pull.
-        shape.setAttribute('transform', `translate(${print.x + x * print.width} ${print.y + y * print.height}) scale(${print.height * PHONE_SHAPE} ${print.height})`);
+      pillowsOver(print).forEach(({ at }, i) => {
+        pillows[i].style.opacity = String(outline);
+        pillows[i].setAttribute('transform', `matrix(${at.join(' ')})`);
       });
       const place = (shape: SVGRectElement, part: { x: number; y: number; width: number; height: number }, opacity: number) => {
         shape.style.opacity = String(opacity);

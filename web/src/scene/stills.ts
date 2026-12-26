@@ -4,13 +4,14 @@
  */
 import '@fontsource-variable/science-gothic/wdth.css';
 import '../styles/tokens.css';
+import { pillowsOver } from '../landing/marks.ts';
 import { readLook } from './look.ts';
 import { FilmSet } from './set.ts';
 import { Stage } from './stage.ts';
 import { type Box, CHAPTERS, type Chapter, type Layout, type Pose, poseOf } from './story.ts';
 
 type Places = Layout['chapters'][number];
-interface Still { size: [number, number]; chapter: Chapter; t: number; lens: number; boxes?: Places; change?: Partial<Pose> }
+interface Still { size: [number, number]; chapter: Chapter; t: number; lens: number; boxes?: Places }
 
 const NOWHERE: Box = { x: 0, y: -4000, width: 400, height: 300 };
 /** The hero's view is wider than 26 mm, so that a box of any shape finds its part in it. See `.stage-wall .photo img`. */
@@ -20,7 +21,6 @@ const STILLS: Record<string, Still> = {
   set: { size: [1200, 900], chapter: 'set', t: 1, lens: 26, boxes: { print: NOWHERE } },
   long: { size: [1200, 900], chapter: 'rooms', t: 1, lens: 26, boxes: { print: NOWHERE } },
   pull: { size: [1200, 800], chapter: 'pull', t: 1, lens: 26, boxes: { print: { x: 138, y: 172, width: 800, height: 520 } } },
-  frame: { size: [800, 622], chapter: 'wall', t: 0, lens: 26, change: { shape: 4 / 3 } },
   close: { size: [1440, 900], chapter: 'close', t: 1, lens: 26 },
 };
 
@@ -32,18 +32,32 @@ async function start() {
   const set = await FilmSet.load('/set/', look.ink);
   await set.sharpen('/set/');
   const stage = new Stage(canvas, set, look);
-  const draw = (size: [number, number], density: number, { chapter, t, lens, boxes = {}, change }: Omit<Still, 'size'>) => {
+  const draw = (size: [number, number], density: number, { chapter, t, lens, boxes = {} }: Omit<Still, 'size'>, change?: Partial<Pose>) => {
     const [width, height] = size, chapters = CHAPTERS.map(() => boxes);
+    const pose = { ...poseOf(chapter, t, lens, { width, height, chapters, reading: { lens: 26, low: 23, high: 29 } }), ...change };
     stage.resize(width, height, density);
-    stage.draw({ ...poseOf(chapter, t, lens, { width, height, chapters, reading: { lens: 26, low: 23, high: 29 } }), ...change });
+    stage.draw(pose);
+    return pose;
+  };
+  /** The page lays the pillows' outlines over the 3D. A still has to carry them itself, and thicker, because it is shown smaller. */
+  const traced = ({ print, outline }: Pose) => {
+    const flat = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }), pen = flat.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0);
+    Object.assign(pen, { globalAlpha: outline, strokeStyle: look.ink, lineWidth: 4 * 2, lineJoin: 'round' });
+    for (const { outline: path, at } of pillowsOver(print)) {
+      const line = new Path2D();
+      line.addPath(new Path2D(path), new DOMMatrix(at.map((value) => value * 2)));
+      pen.stroke(line);
+    }
+    return flat;
   };
   Object.assign(window, {
     show: (chapter: Chapter, t: number, lens: number, boxes?: Places, change?: Partial<Pose>) =>
-      draw([innerWidth, innerHeight], devicePixelRatio, { chapter, t, lens, boxes, change }),
+      draw([innerWidth, innerHeight], devicePixelRatio, { chapter, t, lens, boxes }, change),
     still: (name: string) => {
       const { size, ...rest } = STILLS[name];
-      draw(size, 2, rest); // Twice as large as needed. Making it smaller afterwards smooths the edges.
-      return canvas.toDataURL('image/png');
+      // Twice as large as needed. Making it smaller afterwards smooths the edges.
+      return traced(draw(size, 2, rest)).toDataURL('image/png');
     },
     stills: Object.keys(STILLS), stage, ready: true,
   });
