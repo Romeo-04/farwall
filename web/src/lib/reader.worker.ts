@@ -15,8 +15,10 @@ const tell = (news: News) => self.postMessage(news);
 /** The newest photo asked for. Work on an older one stops at the next step. */
 let newest = 0;
 
+const stuck = (reason: unknown) => { console.warn('The reader did not load.', reason); tell({ kind: 'stuck' }); };
+
 const reader = load();
-reader.then(() => tell({ kind: 'ready' }), () => tell({ kind: 'stuck' }));
+reader.then(() => tell({ kind: 'ready' }), stuck);
 
 self.onmessage = async ({ data: { id, file } }: MessageEvent<Order>) => {
   newest = id;
@@ -28,7 +30,7 @@ self.onmessage = async ({ data: { id, file } }: MessageEvent<Order>) => {
     tell({ kind: 'answer', id, answer });
   } catch (reason) {
     if (reason instanceof PhotoFault) tell({ kind: 'fault', id, fault: reason.fault, width: reason.width, height: reason.height });
-    else tell({ kind: 'stuck' });
+    else stuck(reason);
   }
 };
 
@@ -47,7 +49,8 @@ async function load(): Promise<Ask> {
 }
 
 async function download(address: string, more: (bytes: number) => void): Promise<Uint8Array> {
-  const answer = await fetch(address);
+  let answer = await fetch(address);
+  if (!answer.ok) answer = await fetch(address, { cache: 'reload' }); // The browser may have kept an error from the last try.
   if (!answer.ok || !answer.body) throw new Error(`${answer.status} for ${address}`);
   const parts: Uint8Array[] = [], stream = answer.body.getReader();
   for (let next = await stream.read(); !next.done; next = await stream.read()) {
