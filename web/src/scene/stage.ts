@@ -2,7 +2,8 @@
  * The landing page's screen, one pose at a time: the film set, the photo the phone takes of it, and the
  * tools in front. The screen is measured in pixels from its top left corner, the set in metres.
  */
-import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Scene, TextureLoader, WebGLRenderer } from 'three';
+import { Card } from './card.ts';
 import { Shade, fitPage, grow, pageCamera, place } from './flat.ts';
 import type { Look } from './metal.ts';
 import type { FilmSet } from './set.ts';
@@ -12,6 +13,8 @@ import { Tools } from './tools.ts';
 
 /** The caliper is built for a photo this many units tall. */
 const CALIPER_UNITS = 300;
+/** Photo paper. */
+const PAPER = '#FDFCFE';
 
 export class Stage {
   private readonly renderer: WebGLRenderer;
@@ -22,6 +25,7 @@ export class Stage {
   private readonly veil: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly border: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly shade = new Shade('#2A1836', 0.34);
+  private readonly card = new Card(PAPER);
   private readonly paper: Color;
   private readonly size = { width: 1, height: 1 };
 
@@ -41,7 +45,8 @@ export class Stage {
     this.veil = flat(look.paper, 0);
     this.shade.mesh.renderOrder = 1;
     this.table.add(this.shade.mesh);
-    this.border = flat('#FDFCFE', 2);
+    this.border = flat(PAPER, 2);
+    this.table.add(this.card.group);
   }
 
   resize(width: number, height: number, density: number) {
@@ -53,9 +58,10 @@ export class Stage {
   }
 
   draw(pose: Pose) {
-    const { renderer, studio, size: { width, height } } = this, { print, border } = pose;
-    const shown = print.y < height && print.y + print.height > 0;
+    const { renderer, studio, card, size: { width, height } } = this, { print, border, turned } = pose;
+    const shown = print.y < height && print.y + print.height > 0, turning = shown && turned > 0;
     studio.arrange(pose);
+    if (turning && turned < 0.5) studio.develop(pose, card.front);
 
     renderer.setViewport(0, 0, width, height);
     renderer.setClearColor(this.paper);
@@ -65,14 +71,16 @@ export class Stage {
     place(this.veil, { x: 0, y: 0, width, height });
     this.veil.material.opacity = 1 - pose.studio;
     this.veil.visible = pose.studio < 0.999 && pose.studio > 0.001;
-    this.border.visible = this.shade.mesh.visible = shown && border > 0.3;
-    const outer = grow(print, border);
+    const outer = grow(print, border), covered = turning ? card.turn(outer, print, turned) : outer;
+    this.shade.mesh.visible = shown && border > 0.3;
+    this.border.visible = this.shade.mesh.visible && !turning;
+    card.group.visible = turning;
     place(this.border, outer);
-    if (this.border.visible) this.shade.under(outer, 10 + outer.height * 0.05, outer.height * 0.045, Math.min(1, border / 6));
+    if (this.shade.mesh.visible) this.shade.under(covered, 10 + outer.height * 0.05, outer.height * 0.045, Math.min(1, border / 6));
     renderer.clearDepth();
     renderer.render(this.table, this.page);
 
-    if (shown) studio.drawPhoto(pose, width, height);
+    if (shown && !turning) studio.drawPhoto(pose, width, height);
     this.tools.draw(this.page, pose, print.height / CALIPER_UNITS);
   }
 
@@ -82,10 +90,19 @@ export class Stage {
 
   sharpen(folder: string) { return this.studio.sharpen(folder); }
 
+  /** Puts a real photo on the back of the one that the phone took. */
+  async back(address: string) {
+    const photo = await new TextureLoader().loadAsync(address);
+    Object.assign(photo, { colorSpace: SRGBColorSpace, anisotropy: 8 });
+    this.renderer.initTexture(photo);
+    this.card.back = photo;
+  }
+
   async warmUp(pose: Pose) {
     await this.studio.warmUp(pose, this.size.width, this.size.height);
+    await this.renderer.compileAsync(this.table, this.page);
     await this.tools.warmUp(this.page);
   }
 
-  dispose() { this.studio.dispose(); this.renderer.dispose(); }
+  dispose() { this.card.dispose(); this.studio.dispose(); this.renderer.dispose(); }
 }

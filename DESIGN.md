@@ -45,6 +45,9 @@ variables from the page, so a colour is written once.
   turns from 0.5x to 1x and the wall comes in.
 - Position and lens follow the finger with a short lag of about 90 ms. Everything else is a direct
   function of the scroll, so scrolling back undoes it.
+- Before the model reads, the photo turns over like a paper card, and on its back is a photo of a real kitchen. The model
+  was made for real photos, so the page does not show it a drawn one. A print that only got narrower would look like the
+  squeeze that comes next.
 - In the results nothing moves by itself. Pick a photo in the chart and the lens beside it turns to that
   photo's reading.
 - With reduced motion there is no lag and no opening move. Each chapter shows its key moments as still

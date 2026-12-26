@@ -88,17 +88,20 @@
 
     <section class="chapter" id="read">
       <div class="stage stage-read">
-        <div class="words">
-          <h2>It reads the furniture, not the file.</h2>
-          <p>Every photo is squeezed into one small frame, so the file's own shape cannot give anything away. The model looks at the whole photo, then again at seven parts of it. Only then is its answer compared with the file.</p>
-          <dl class="answers" data-answers>
-            <div><dt>Lens</dt><dd data-answer="lens"></dd></div>
-            <div><dt>Shape when taken</dt><dd data-answer="shape"></dd></div>
-            <div><dt>Shape of the file</dt><dd data-answer="file"></dd></div>
-            <div class="sum"><dt>Stretched</dt><dd data-answer="stretch"></dd></div>
-          </dl>
+        <div class="words" data-answers>
+          <h2><span>It reads the furniture,</span> <span>not the file.</span></h2>
+          <p>This is a real kitchen, stretched in the same way. Every photo is squeezed into one small frame, so the file's own shape cannot give anything away. The model looks at the whole photo, then again at seven parts of it. Only then is its answer compared with the file.</p>
+          <div class="told">
+            <dl class="answers">
+              <div><dt>Lens</dt><dd data-answer="lens"></dd></div>
+              <div><dt>Shape when taken</dt><dd data-answer="shape"></dd></div>
+              <div><dt>Shape of the file</dt><dd data-answer="file"></dd></div>
+              <div class="sum"><dt>Stretch</dt><dd data-answer="stretch"></dd></div>
+            </dl>
+            <p class="truth"><span data-answer="truth"></span> One photo proves little. The test comes next.</p>
+          </div>
         </div>
-        <div class="slot slot-frame"><div class="photo" data-box="print"><img src="./stills/frame.webp" alt="The stretched photo squeezed into the frame the model sees." width="800" height="622" loading="lazy"></div></div>
+        <div class="slot slot-frame"><div class="photo" data-box="print"><img src="./examples/kitchen.webp" alt="A kitchen with an oval mirror and a wreath, in a stretched photo that is squeezed into the frame the model sees." width="1280" height="800" loading="lazy"></div></div>
         <div class="slot slot-dial"><div data-box="barrel"></div></div>
       </div>
     </section>
@@ -125,7 +128,7 @@
     </div>
     <div>
       <h3>How it was made</h3>
-      <p>The model learned from openly licensed photos and 360° pictures of rooms. The room on this page was modelled for it. Nothing here was drawn by an image generator.</p>
+      <p>The model learned from openly licensed photos and 360° pictures of rooms. The hotel room on this page was modelled for it. The kitchen is real, photographed by Sergej Majboroda. Nothing here was drawn by an image generator.</p>
     </div>
   </footer>
 </body>

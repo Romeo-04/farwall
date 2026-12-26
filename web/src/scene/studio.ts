@@ -41,6 +41,15 @@ export class Studio {
     renderer.setViewport(0, 0, width, height);
   }
 
+  /** The photo as a picture of its own. Call `arrange` first. */
+  develop(pose: Pose, onto: WebGLRenderTarget) {
+    // Sizes go in steps, because new memory for every small change would make the move stutter.
+    const width = 128 * Math.ceil(Math.min(1536, pose.print.width * this.renderer.getPixelRatio()) / 128);
+    if (width > onto.width || width < onto.width / 2) onto.setSize(width, Math.round(width / pose.shape));
+    this.shoot(pose, pose.shape, () => this.renderer.setRenderTarget(onto));
+    this.renderer.setRenderTarget(null);
+  }
+
   /** The middle of each measuring line on the screen, for the labels. Call after `draw`. */
   spotOfRoom(pose: Pose, screen: Pick<Box, 'width' | 'height'>) { return this.whereIs([ROOM_LINE.x, ROOM_LINE.y, (-ROOM.depth * pose.depth) / 2], screen); }
   spotOfBed(pose: Pose, screen: Pick<Box, 'width' | 'height'>) { return this.whereIs([BED.side, BED.top, (-(BED.near + BED.head) * pose.depth) / 2], screen); }

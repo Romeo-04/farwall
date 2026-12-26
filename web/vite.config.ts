@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { withAnswers } from './src/landing/answers.ts';
 import { ofModel, resultsHtml } from './src/landing/results.ts';
 
 const here = (path: string) => resolve(import.meta.dirname, path);
@@ -29,7 +30,8 @@ const written: Plugin = {
   name: 'written-numbers',
   transformIndexHtml: {
     order: 'pre',
-    handler: (html) => html.replace('<!-- results -->', () => resultsHtml(readOfModel(process.env.FARWALL_RESULTS ?? '../ml/results/page.json'))),
+    handler: (html) => withAnswers(html, readOfModel('../contract/readings.json'), read('src/check/examples.json')).replace('<!-- results -->', () =>
+      resultsHtml(readOfModel(process.env.FARWALL_RESULTS ?? '../ml/results/page.json'))),
   },
 };
 

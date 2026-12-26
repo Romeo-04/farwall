@@ -50,6 +50,7 @@
 .slot-frame { grid-area: frame; }
 .slot-dial { grid-area: dial; }
 .slot-pull .photo img { border: 0; box-shadow: none; }
+.slot-frame .photo img { aspect-ratio: 9 / 7; } /* The photo is wider. This squeezes it into the model's frame. */
 html:not(.live) :is(.slot-lens, .slot-dial) { display: none; }
 @media (min-width: 900px) {
   html:not(.live) .stage-wall { grid-template-columns: 1fr 1fr; align-items: center; }
@@ -67,11 +68,14 @@ html:not(.live) :is(.slot-lens, .slot-dial) { display: none; }
 html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-bottom: var(--s6); }
 .stage-close .note { margin-top: var(--s4); color: inherit; font-size: var(--text-body); }
 
-.answers { margin-top: var(--s8); border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.answers { margin-top: var(--s8); font-variant-numeric: tabular-nums; }
 .answers > div { display: flex; justify-content: space-between; gap: var(--s4); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.answers > :first-child { border-top: 1px solid var(--line); }
 .answers dt { color: var(--ink-soft); }
-.answers dd { font-weight: var(--weight-strong); text-align: right; }
+.answers dd { font-weight: var(--weight-strong); text-align: right; white-space: nowrap; }
+.answers dd span { margin-left: var(--s2); color: var(--ink-soft); font-weight: var(--weight); }
 .answers .sum dt { color: inherit; }
+.truth { margin-top: var(--s3); color: var(--ink-soft); font-size: var(--text-small); }
 
 .end {
   position: relative;
@@ -290,7 +294,7 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .marks .seen { stroke: var(--print); stroke-width: 1.5; }
 .marks .casing { stroke: var(--ink); stroke-width: 6; }
 .marks .looking { stroke: var(--marigold); stroke-width: 3; }
-.live .answers > div { opacity: clamp(0, var(--told, 0) * 4 - var(--nth), 1); }
+.live :is(.answers > div, .truth) { opacity: clamp(0, var(--told, 0) * 6 - 1 - var(--nth, 4), 1); }
 .answers > :nth-child(1) { --nth: 0; }
 .answers > :nth-child(2) { --nth: 1; }
 .answers > :nth-child(3) { --nth: 2; }

@@ -63,6 +63,17 @@ describe('the story', () => {
     expect(end.shape).toBe(PHONE_SHAPE); // Only the paper changes shape. What the lens saw stays the same.
   });
 
+  it('turns the photo over once the caliper has let go, and shows its back until it has left the screen', () => {
+    const stands = 2 * CHAPTERS.indexOf('read');
+    expect(poseAt(stands - 1, 26, layout)).toMatchObject({ caliper: 1, outline: 1, turned: 0 });
+    for (let time = stands - 1; time < stands; time += 0.01) {
+      const { caliper, outline, turned } = poseAt(time, 26, layout);
+      if (turned > 0.02) expect([caliper, outline], `at ${time.toFixed(2)}`).toEqual([0, 0]);
+    }
+    for (let time = stands; into(poseAt(time, 26, layout).print) > 0; time += 0.05) expect(poseAt(time, 26, layout).turned).toBe(1);
+    expect(poseOf('close', 0, 26, layout).turned).toBe(0); // The page ends in the room where it began.
+  });
+
   it('never starts to look again once the photo has been read', () => {
     const read = 2 * CHAPTERS.indexOf('read') + 1;
     for (let time = read; time < 2 * CHAPTERS.length; time += 0.1) expect(poseAt(time, 26, layout)).toMatchObject({ looks: LOOKS, told: 1 });

@@ -5,7 +5,9 @@
  *
  * P1 a photo is read with the host gone, and nothing is asked for   P2 every bad file gets a clear answer
  * P3 keyboard, touch and reduced motion work                        P4 the words are there without 3D and without scripts
+ * M6 the browser reads the example photos as Python does
  */
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openBrowser, pause } from './browser.mjs';
 import { openHost } from './host.mjs';
@@ -15,6 +17,10 @@ const READY = "/^Ready\\. You/.test(document.querySelector('[data-loading]').tex
 const state = (is) => `document.querySelector('#main').dataset.state === '${is}'`;
 const words = (what) => `document.querySelector('${what}').textContent`;
 const LENS = "document.querySelector('.numbers dd').firstChild.textContent";
+/** Every line of numbers on the page: its name, its value, and its range. */
+const NUMBERS = "Object.fromEntries([...document.querySelectorAll('.numbers dt')].map((name) => [name.textContent, [...name.nextElementSibling.childNodes].flatMap((part) => (part.textContent.match(/[\\d.]+/g) ?? []).map(Number))]))";
+/** What the same model says about the same files in Python, written by `ml/scripts/read_pictures.py`. */
+const IN_PYTHON = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../contract/readings.json'), 'utf8')).examples;
 /** An answer that belongs to the newest photo: every photo gets its own address in memory. */
 const answered = (before) => `${state('answered')} && document.querySelector('.window img').src !== '${before}' && ${LENS}`;
 const hung = "document.querySelector('.window img').src";
@@ -104,18 +110,32 @@ try {
       await page.until(answered(before));
       nothingAsked();
     });
+    const here = {};
     await check('P1 all three examples work with the host gone', async () => {
       const lenses = [];
-      for (const id of ['loft', 'table', 'kitchen']) {
+      for (const id of Object.keys(IN_PYTHON)) {
         await page.run('history.back()');
         await page.until(state('empty'));
         const before = await page.run(hung);
         await page.run(`document.querySelector('[data-example=${id}]').click()`);
         lenses.push(await page.until(answered(before)));
+        here[id] = await page.run(NUMBERS);
       }
       nothingAsked();
       must(lenses[2] === lens, `The kitchen gave ${lens} as a file and ${lenses[2]} as an example`);
       return lenses.join(', ');
+    });
+    await check('M6 the browser reads the examples as Python does, within 1%', () => {
+      const far = [];
+      for (const [id, there] of Object.entries(IN_PYTHON)) {
+        // The page rounds, so half a step of the last digit is allowed on top.
+        for (const [name, values, half] of [['Lens', there.lens, 0.5], ['Shape when taken', there.true_shape, 0.005], ['Stretch', there.stretch, 0.005]]) {
+          const shown = here[id]?.[name] ?? [];
+          if (shown.length !== 3 || !values.every((value, i) => Math.abs(shown[i] - value) <= value * 0.01 + half)) far.push(`${id}, ${name}: ${shown} here, ${values} in Python`);
+        }
+      }
+      must(far.length === 0, far.join('\n      '));
+      return `${Object.keys(IN_PYTHON).length} photos, 9 numbers each`;
     });
     await check('P1 the browser had nothing to complain about', () => must(page.faults.length === 0, page.faults.join('\n      ')));
     await check('P1 the count sees a request, and neither the page nor its reader may ask strangers', async () => {

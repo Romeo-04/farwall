@@ -22,6 +22,8 @@ export interface Pose {
   /** Where the photo lies on the screen. A box with another shape than `shape` shows a stretched photo. */
   print: Box;
   border: number;
+  /** 0 = the photo of the room on this page, 1 = it has turned over and shows the real one on its back. */
+  turned: number;
   /** 0 = only the page is behind the photo, 1 = the film set is there. */
   studio: number;
   /** 0 = the set is closed, 1 = the lid and the right wall are away. */
@@ -97,7 +99,7 @@ export function blend(a: Pose, b: Pose, t: number): Pose {
   if (t >= 1) return b;
   return {
     lens: mixRatio(a.lens, b.lens, t), ring: mixRatio(a.ring, b.ring, t), shape: mixRatio(a.shape, b.shape, t), depth: mixRatio(a.depth, b.depth, t),
-    print: mixBox(a.print, b.print, t), border: mix(a.border, b.border, t),
+    print: mixBox(a.print, b.print, t), border: mix(a.border, b.border, t), turned: mix(a.turned, b.turned, t),
     studio: mix(a.studio, b.studio, t), opened: mix(a.opened, b.opened, t),
     shot: { from: mixPoint(a.shot.from, b.shot.from, t), to: mixPoint(a.shot.to, b.shot.to, t), focal: mixRatio(a.shot.focal, b.shot.focal, t) },
     set: mixBox(a.set, b.set, t), barrel: mixBox(a.barrel, b.barrel, t),
@@ -149,7 +151,7 @@ export function poseOf(chapter: Chapter, t: number, lens: number, layout: Layout
   const print = boxes.print ?? screen;
   const away: Box = { x: layout.width / 2 - 150, y: layout.height * 1.35, width: 300, height: 220 };
   const base: Pose = {
-    lens, ring: lens, shape: PHONE_SHAPE, depth: 1, print, border: Math.max(6, print.width * 0.022), studio: 1, opened: 1, shot: SHOTS.above,
+    lens, ring: lens, shape: PHONE_SHAPE, depth: 1, print, border: Math.max(6, print.width * 0.022), turned: 0, studio: 1, opened: 1, shot: SHOTS.above,
     set: boxes.set ?? screen, barrel: boxes.barrel ?? away, range: [lens, lens], caliper: 0, roomLine: 0, bedLine: 0,
     outline: 0, looks: 0, told: 0,
   };
@@ -169,15 +171,15 @@ export function poseOf(chapter: Chapter, t: number, lens: number, layout: Layout
       const width = pulled.height * PHONE_SHAPE * mix(1, PULLED, during(t, 0.25, 0.75));
       return { ...base, ...at(NORMAL_LENS_MM), print: { ...pulled, width }, studio: 0, caliper: 1, outline: during(t, 0.04, 0.2) };
     }
-    case 'read': { // The pulled photo is squeezed into the model's frame and looked at twice. Then the lens turns to the answer.
+    case 'read': { // A real photo, just as wide, is squeezed into the model's frame and looked at twice. Then the lens turns to the answer.
       const { reading } = layout, found = during(t, 0.56, 0.8), sure = during(t, 0.74, 0.95);
-      return { ...base, studio: 0, print: mixBox(fit(print, PHONE_SHAPE * PULLED), fit(print, FRAME_SHAPE), during(t, 0.04, 0.24)),
-        lens: NORMAL, ring: mixRatio(LONGEST, reading.lens, found), looks: LOOKS * clamp((t - 0.27) / 0.29), told: clamp((t - 0.62) / 0.33),
-        range: [mixRatio(LONGEST, mixRatio(reading.lens, reading.low, sure), found), mixRatio(LONGEST, mixRatio(reading.lens, reading.high, sure), found)] };
+      return { ...base, studio: 0, print: mixBox(fit(print, PHONE_SHAPE * PULLED), fit(print, FRAME_SHAPE), during(t, 0.04, 0.24)), turned: 1,
+        lens: NORMAL, ring: mixRatio(WIDEST, reading.lens, found), looks: LOOKS * clamp((t - 0.27) / 0.29), told: clamp((t - 0.62) / 0.33),
+        range: [mixRatio(WIDEST, mixRatio(reading.lens, reading.low, sure), found), mixRatio(WIDEST, mixRatio(reading.lens, reading.high, sure), found)] };
     }
     case 'proof': { // The results scroll through. The photo waits above the screen, and the lens shows the picked reading.
       const { lens: mm, low, high } = layout.dial ?? layout.reading;
-      return { ...base, ...read, ring: mm, range: [low, high], print: { ...print, y: -print.height * 1.4 }, studio: 0 };
+      return { ...base, ...read, ring: mm, range: [low, high], print: { ...print, y: -print.height * 1.4 }, turned: 1, studio: 0 };
     }
     case 'close': { // The whole room folds toward us until the far wall is wider than the screen. Its dark corners stay outside.
       const shape = screen.width / screen.height, { tanX } = viewFromLens(NORMAL_LENS_MM, shape);
@@ -199,11 +201,17 @@ export function poseAt(time: number, lens: number, layout: Layout): Pose {
   const next = poseOf(CHAPTERS[step + 1], 0, lens, layout);
   if (CHAPTERS[step] === 'proof') return { ...next, barrel: now.barrel, ring: now.ring, range: now.range, print: risen(next.print, left - 1, layout) };
   const pose = blend(now, next, ease(left - 1));
+  if (CHAPTERS[step + 1] === 'read') Object.assign(pose, turnedOver(now, left - 1));
   if (CHAPTERS[step + 1] === 'proof') Object.assign(pose, changedLens(now, next, left - 1, layout));
   // The set must be there before the photo has shrunk enough to show it.
   if (now.studio < next.studio) pose.studio = during(left - 1, 0, 0.25);
   if (now.studio > next.studio) pose.studio = 1 - during(left - 1, 0, 0.5);
   return pose;
+}
+
+/** The caliper lets go of the photo, and then it turns over like a card. */
+function turnedOver({ outline }: Pose, moved: number): Partial<Pose> {
+  return { caliper: 1 - during(moved, 0, 0.36), outline: outline * (1 - during(moved, 0, 0.25)), turned: during(moved, 0.3, 0.9) };
 }
 
 /** The results scroll in from below. The lens beside the photo sinks first, and another one comes up with the page. */

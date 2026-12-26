@@ -1,5 +1,6 @@
 /** The landing page: the scroll and the lens ring go in, one pose of the scene comes out. */
 import '../styles/landing.css';
+import { examples } from '../../../contract/readings.json';
 import { lensWords } from '../lib/words.ts';
 import { readLook } from '../scene/look.ts';
 import type { Stage } from '../scene/stage.ts';
@@ -18,8 +19,9 @@ const tags = { room: find('[data-tag="room"]'), bed: find('[data-tag="bed"]'), p
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** The headline is painted on a wall this many units wide, and stands just above the headboard. */
 const SIGN = { width: 1000, foot: 448, largest: 102, gap: 14 };
-const reading: Reading = { lens: 26, low: 23, high: 29 };
-const marks = marksOver(document.querySelector('.marks')!, 1.3);
+/** What the model says about the real photo on the back of the drawn one. */
+const { lens: [lens, low, high], first_shape: guess } = examples.kitchen, reading: Reading = { lens, low, high };
+const marks = marksOver(document.querySelector('.marks')!, guess);
 
 const PROOF = CHAPTERS.indexOf('proof'), LAST = CHAPTERS.length - 1;
 
@@ -67,6 +69,7 @@ async function open(ring: Ring) {
   show(poseNow());
   root.classList.add('drawn');
   remeasure();
+  void opened.back('./examples/kitchen.webp').then(wake);
   if (innerWidth * density > 900) void opened.sharpen('./set/').then(wake);
   if (!calm.matches && scrollY < 40) setTimeout(() => openingMove(ring), 700);
 }
