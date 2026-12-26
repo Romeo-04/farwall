@@ -58,7 +58,8 @@ export async function openBrowser({ without3d = false } = {}) {
       if (method === 'Log.entryAdded' && params.entry.level === 'error') page.faults.push(`${params.entry.text} ${params.entry.url ?? ''}`);
       if (method === 'Target.attachedToTarget') {
         pages.set(params.sessionId, hear);
-        void send(params.sessionId, 'Network.enable').then(() => send(params.sessionId, 'Runtime.runIfWaitingForDebugger'));
+        page.worker = (method, more) => send(params.sessionId, method, more);
+        send(params.sessionId, 'Network.enable').then(() => send(params.sessionId, 'Runtime.runIfWaitingForDebugger')).catch(() => {}); // It may be gone already.
       }
     };
     pages.set(sessionId, hear);
@@ -70,8 +71,9 @@ export async function openBrowser({ without3d = false } = {}) {
     if (!scripts) await page.send('Emulation.setScriptExecutionDisabled', { value: true });
 
     page.goto = (url) => page.send('Page.navigate', { url });
-    page.run = async (code) => {
-      const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
+    /** Runs code in the page, or in its newest worker with `page.worker`. */
+    page.run = async (code, ask = page.send) => {
+      const { result, exceptionDetails } = await ask('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       return result.value;
     };

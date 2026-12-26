@@ -118,14 +118,16 @@ try {
       return lenses.join(', ');
     });
     await check('P1 the browser had nothing to complain about', () => must(page.faults.length === 0, page.faults.join('\n      ')));
-    await check('P1 the count sees a request, and the page may not ask strangers', async () => {
-      await page.run("fetch('./anything').catch(() => {})");
-      must(page.asked.some((url) => url.endsWith('/anything')), 'A request went by unseen.');
-      const rule = await page.run(`new Promise((done) => {
-        document.addEventListener('securitypolicyviolation', (event) => done(event.effectiveDirective), { once: true });
-        fetch('https://example.com/').then(() => done('it went through'), () => setTimeout(() => done('no rule'), 500));
-      })`);
-      must(rule === 'connect-src', `Asking a stranger: ${rule}`);
+    await check('P1 the count sees a request, and neither the page nor its reader may ask strangers', async () => {
+      for (const [who, ask] of [['page', page.send], ['reader', page.worker]]) {
+        await page.run(`fetch('./anything-from-the-${who}').catch(() => {})`, ask);
+        must(page.asked.some((url) => url.endsWith(who)), `A request of the ${who} went by unseen.`);
+        const rule = await page.run(`new Promise((done) => {
+          addEventListener('securitypolicyviolation', (event) => done(event.effectiveDirective), { once: true });
+          fetch('https://example.com/').then(() => done('it went through'), () => setTimeout(() => done('no rule'), 500));
+        })`, ask);
+        must(rule === 'connect-src', `The ${who} asked a stranger: ${rule}`);
+      }
     });
   });
 
