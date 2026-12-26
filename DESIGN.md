@@ -65,6 +65,9 @@ variables from the page, so a colour is written once.
 - Wide screens: words on the left, the set on the right, the lens at the lower edge.
 - Phones: a portrait crop of the room fills the top, the words are short, and the photo and the lens
   sit side by side under the set.
+- A page never shows a button that does nothing. The landing page stands in its final place before any script is there,
+  and it is an article with pictures when none comes. The checker needs its script, so it says when that is missing and
+  offers to load it again.
 - Empty boxes in the page decide where each 3D object goes. CSS moves the boxes, the scene follows.
 
 ## Not allowed

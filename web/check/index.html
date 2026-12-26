@@ -13,6 +13,24 @@
     /* From page to page the menu stays where it is and the rest blends. In a style sheet of its own this rule mostly comes too late. */
     @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; types: arriving; } }
   </style>
+  <script>
+    {
+      // Before the first paint. Without the page's own script no button here works: then the page says that and shows none of them.
+      const { classList } = document.documentElement;
+      classList.add('live');
+      addEventListener('error', ({ target }) => {
+        // A word about the reader means that the script runs.
+        if ((target === window || target.tagName === 'SCRIPT') && !document.querySelector('[data-loading]')?.textContent) classList.remove('live');
+      }, true);
+      addEventListener('click', async (event) => {
+        if (!event.target.closest('.unable a')) return;
+        event.preventDefault();
+        event.target.textContent = 'Loading…';
+        await Promise.allSettled(performance.getEntriesByType('resource').map(({ name }) => fetch(name, { cache: 'reload' }))); // The browser may have kept an error.
+        location.reload();
+      });
+    }
+  </script>
   <script type="module" src="/src/check/main.ts"></script>
 </head>
 <body>
@@ -38,7 +56,12 @@
           <button class="button button-ink button-big" type="button" data-choose="Choose a photo">Choose a photo</button>
           <p>Or drop one, or paste one. It never leaves your device.</p>
           <p class="loading" data-loading></p>
-          <noscript><p>This page needs JavaScript: your browser itself reads the photo.</p></noscript>
+        </div>
+        <div class="invite unable">
+          <h1>This page did not load completely.</h1>
+          <p>The part that reads a photo is missing. It runs in your browser, so nothing works without it.</p>
+          <a class="button button-ink button-big" href="./">Load the page again</a>
+          <p>If that does not help, turn on JavaScript or try another browser.</p>
         </div>
         <div class="examples" role="group" aria-labelledby="examples-title">
           <h2 id="examples-title">Or try one of these.</h2>

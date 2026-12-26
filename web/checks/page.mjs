@@ -304,6 +304,19 @@ try {
     });
   }
   await visit(browser, 'check/', {}, async (page, host, go) => {
+    await check('P4 the checker says so when its script cannot load, and shows no button that does nothing', async () => {
+      host.fails = /assets\/check-.*\.js$/;
+      await go();
+      await page.until(`document.readyState === 'complete' && !${is('live')}`, 15);
+      const { seen } = await page.run(texts('main')), dead = await page.run("[...document.querySelectorAll('button')].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim())");
+      must(seen[0]?.startsWith('This page did not load'), `It shows ${seen.join(' | ')}`);
+      must(dead.length === 0, `Dead buttons: ${dead.join(', ')}`);
+      host.fails = null;
+      await page.run("document.querySelector('.unable a').click()");
+      await page.until(READY);
+    });
+  });
+  await visit(browser, 'check/', {}, async (page, host, go) => {
     await check('P4 the checker answers while its 3D part is still on its way', async () => {
       host.holds = /assets\/(three|studio|tools|bench|miniature)/;
       await go();

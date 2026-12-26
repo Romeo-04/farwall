@@ -22,6 +22,8 @@
 .check:not([data-state='answered']) .told { display: none; }
 .check:not([data-state='stuck']) [data-again] { display: none; }
 body:has([data-state='empty']) .top .button { display: none; }
+/* The page's script did not come. */
+.live .unable, html:not(.live) :is(.invite:not(.unable), .examples) { display: none; }
 
 .wall {
   position: relative;
