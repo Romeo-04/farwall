@@ -9,6 +9,7 @@ import { type Ring, ringOf } from '../ui/ring.ts';
 import { passClicksOn } from '../ui/through.ts';
 import { chartOn } from './chart.ts';
 import { marksOver } from './marks.ts';
+import { Pace } from './pace.ts';
 import { type Page, chapterOf, measure } from './page.ts';
 
 const root = document.documentElement;
@@ -28,7 +29,7 @@ const PROOF = CHAPTERS.indexOf('proof'), LAST = CHAPTERS.length - 1;
 
 let page: Page = measure(canvas, reading);
 let stage: Stage | undefined;
-let density = Math.min(devicePixelRatio, 2);
+let screen = devicePixelRatio, pace = new Pace(Math.min(screen, 2));
 /** What the visitor asks for, and what is on the screen a short moment later. */
 const asked = { time: 0, lens: NORMAL, dial: reading }, shown = { ...asked };
 let running = false, flying = false, before = 0, touched = false;
@@ -67,14 +68,14 @@ function start() {
 async function open(ring: Ring) {
   const { openStage } = await import('./live.ts');
   const opened = await openStage(canvas, readLook(), './set/', poseNow);
-  opened.resize(page.layout.width, page.layout.height, density);
+  opened.resize(page.layout.width, page.layout.height, pace.density);
   canvas.addEventListener('webglcontextlost', giveUp);
   stage = opened;
   show(poseNow());
   root.classList.add('drawn');
   remeasure();
   void opened.back('./examples/kitchen.webp').then(wake);
-  if (innerWidth * density > 900) void opened.sharpen('./set/').then(wake);
+  if (innerWidth * pace.density > 900) void opened.sharpen('./set/').then(wake);
   if (!calm.matches && scrollY < 40) setTimeout(() => openingMove(ring), 700);
 }
 
@@ -143,8 +144,11 @@ function remeasure() {
   if (!root.classList.contains('live')) return;
   page = measure(canvas, reading);
   fitSign();
-  density = Math.min(devicePixelRatio, density < devicePixelRatio ? density : 2);
-  stage?.resize(page.layout.width, page.layout.height, density);
+  if (screen !== devicePixelRatio) { // Zoomed, or moved to another screen.
+    screen = devicePixelRatio;
+    pace = new Pace(Math.min(screen, 2));
+  }
+  stage?.resize(page.layout.width, page.layout.height, pace.density);
   readScroll();
   wake();
 }
@@ -157,6 +161,7 @@ function wake() {
 }
 
 function frame(stamp: number) {
+  if (stage && pace.next(stamp - before)) stage.resize(page.layout.width, page.layout.height, pace.density);
   const step = clamp(stamp - before, 0, 50);
   before = stamp;
   const follow = calm.matches ? 1 : 1 - Math.exp(-step / 90);
