@@ -2,6 +2,8 @@
 
 *Is this room smaller than it looks?*
 
+![The landing page: a photo of a small hotel room, with the lens that took it](docs/screenshots/landing-1400.webp)
+
 A phone's 0.5x camera makes a room look twice as deep as its main camera does. Pulling the photo wider makes the
 room look bigger still. Farwall reads both from the photo itself: how wide the lens was, and whether the photo was
 stretched sideways. It runs in the browser, and the photo never leaves the device.
@@ -38,7 +40,13 @@ npm run dev        # then open http://localhost:5190
 
 There is nothing else to set up: the model is in this repository, and there is no server behind the page.
 
+![The photo checker's answer for a kitchen photo that was made 20% wider](docs/screenshots/checker-answer-1400.webp)
+
+This photo was taken at 26 mm and then made 20% wider. Farwall did not know that.
+
 ## How it works
+
+![Which parts of the photo the model looks at](docs/screenshots/read-1400.webp)
 
 1. **Squeeze.** Every photo is pressed into the same small frame. A photo and a stretched copy of it become the same
    picture there, so the model must give both the same answer.

@@ -58,6 +58,8 @@ Every photo is squeezed into one small frame of 288 x 224 pixels before the mode
 tall it was. The model is asked what the photo looked like *when it was taken*: the lens and the true
 shape.
 
+![A widened photo, squeezed into the frame that the model sees](screenshots/squeeze-1400.webp)
+
 A photo and a stretched copy of it become the same picture in this frame. So the model must give both the
 same answer. Only afterwards is the answer compared with the shape of the file, and the difference is the
 stretch. This holds by construction. No training was needed for it, and no training can break it.
@@ -121,6 +123,8 @@ For the model of that day, the score for finding a stretch fell from 0.855 to 0.
 the true one.
 
 ## Look twice
+
+![Which parts of the photo the model looks at](screenshots/read-1400.webp)
 
 Judging a pillow is easiest when it looks natural. In the frame it usually does not, because the frame
 squeezed it. So the model looks at each photo twice (`ml/farwall/reading.py`, `web/src/lib/look.ts`).
