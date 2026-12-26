@@ -3,8 +3,9 @@ import '../styles/landing.css';
 import { lensWords } from '../lib/words.ts';
 import { readLook } from '../scene/look.ts';
 import type { Stage } from '../scene/stage.ts';
-import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, clamp, during, ease, mixRatio, poseAt, timeAt, wallOf } from '../scene/story.ts';
+import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, type Reading, clamp, during, ease, mixRatio, poseAt, timeAt, wallOf } from '../scene/story.ts';
 import { type Ring, ringOf } from '../ui/ring.ts';
+import { chartOn } from './chart.ts';
 import { marksOver } from './marks.ts';
 import { type Page, chapterOf, measure } from './page.ts';
 
@@ -17,15 +18,19 @@ const tags = { room: find('[data-tag="room"]'), bed: find('[data-tag="bed"]'), p
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** The headline is painted on a wall this many units wide, and stands just above the headboard. */
 const SIGN = { width: 1000, foot: 448, largest: 102, gap: 14 };
-const reading = { lens: 26, low: 23, high: 29, guess: 1.3 };
-const marks = marksOver(document.querySelector('.marks')!, reading.guess);
+const reading: Reading = { lens: 26, low: 23, high: 29 };
+const marks = marksOver(document.querySelector('.marks')!, 1.3);
+
+const PROOF = CHAPTERS.indexOf('proof'), LAST = CHAPTERS.length - 1;
 
 let page: Page = measure(canvas, reading);
 let stage: Stage | undefined;
 let density = Math.min(devicePixelRatio, 2);
 /** What the visitor asks for, and what is on the screen a short moment later. */
-const asked = { time: 0, lens: NORMAL }, shown = { time: 0, lens: NORMAL };
+const asked = { time: 0, lens: NORMAL, dial: reading }, shown = { ...asked };
 let running = false, before = 0, touched = false;
+/** The chart works without the 3D too. */
+const chart = chartOn(chapterOf('proof'), (picked) => { asked.dial = picked; wake(); });
 
 function start() {
   if (!root.classList.contains('live')) return;
@@ -71,6 +76,7 @@ function giveUp(reason: unknown) {
   if (reason instanceof Error) console.warn('The page goes on without 3D.', reason);
   stage = undefined;
   root.classList.remove('live', 'drawn');
+  chart.land(1);
   for (const line of [sign, ...words.flat()]) line.removeAttribute('style'); // Back to where the article has them.
 }
 
@@ -117,17 +123,30 @@ function frame(stamp: number) {
   before = stamp;
   const follow = calm.matches ? 1 : 1 - Math.exp(-step / 90);
   shown.time += (asked.time - shown.time) * follow;
-  shown.lens *= (asked.lens / shown.lens) ** follow;
-  const close = Math.abs(asked.time - shown.time) < 2e-4 && Math.abs(asked.lens - shown.lens) < 2e-3;
+  shown.lens = mixRatio(shown.lens, asked.lens, follow);
+  const { dial } = shown, turned = (part: keyof Reading) => mixRatio(dial[part], asked.dial[part], follow);
+  shown.dial = { lens: turned('lens'), low: turned('low'), high: turned('high') };
+  const off = Math.max(Math.abs(asked.lens - shown.lens), ...(['lens', 'low', 'high'] as const).map((part) => Math.abs(asked.dial[part] - shown.dial[part])));
+  const close = Math.abs(asked.time - shown.time) < 2e-4 && off < 2e-3;
   if (close) Object.assign(shown, asked);
   show(poseNow());
   running = !close;
   if (running) requestAnimationFrame(frame);
 }
 
-/** Without motion each chapter has two still views, and the moves between chapters are cuts. */
-const storyTime = () => calm.matches ? Math.floor(shown.time / 2) * 2 + (shown.time % 2 < 0.5 ? 0 : shown.time % 2 < 1.5 ? 1 : 2) : shown.time;
-const poseNow = (): Pose => poseAt(storyTime(), shown.lens, page.layout);
+/** Without motion each chapter has two still views, and the moves between chapters are cuts. The last view lies ready under the results. */
+function storyTime() {
+  if (!calm.matches) return shown.time;
+  const from = Math.floor(shown.time / 2) * 2, left = shown.time - from;
+  return from + (left < 0.5 ? 0 : left < (from === 2 * PROOF ? 1.001 : 1.5) ? 1 : 2);
+}
+
+function poseNow(): Pose {
+  const { layout, dial } = page;
+  layout.chapters[PROOF].barrel = { ...dial, y: dial.y - scrollY };
+  layout.dial = shown.dial;
+  return poseAt(storyTime(), shown.lens, layout);
+}
 
 function show(pose: Pose) {
   const time = storyTime(), scene = Math.min(CHAPTERS.length - 1, Math.floor((time + 0.5) / 2));
@@ -136,7 +155,7 @@ function show(pose: Pose) {
   const wall = wallOf(pose);
   sign.style.transform = `translate(${wall.x}px, ${wall.y}px) scale(${wall.width / SIGN.width})`;
   sign.style.opacity = String(1 - during(time, 1, 1.3));
-  if (scene === CHAPTERS.length - 1) paintOnWall(wall);
+  if (scene === LAST) paintOnWall(wall);
 
   stages.forEach((place, i) => {
     if (!place) return;
@@ -149,10 +168,12 @@ function show(pose: Pose) {
     }
   });
   marks.draw(pose);
+  chart.land(clamp((time - 2 * PROOF + 0.62) / 0.6)); // While the results come up, every dot leaves the line.
   answers.style.setProperty('--told', String(pose.told));
   lead.textContent = lensWords(shown.lens);
   top.classList.toggle('over-photo', time < 1.2);
-  top.classList.toggle('solid', CHAPTERS[scene] === 'proof' || scrollY > page.ends[CHAPTERS.length - 1] + 40);
+  const over = scrollY + top.offsetHeight; // The menu needs a ground of its own where a photo or the page passes under it.
+  top.classList.toggle('solid', (time > 2 * PROOF - 1 && over < page.tops[LAST]) || scrollY > page.ends[LAST] + 40);
   root.style.setProperty('--logo-wall', String(clamp(pose.lens / NORMAL, 0.7, 1.25)));
   tagAt(tags.room, pose.roomLine * pose.studio, `${(ROOM.depth * pose.depth).toFixed(1)} m`, () => stage!.spotOfRoom(pose));
   tagAt(tags.bed, pose.bedLine * pose.studio, `${(2 * pose.depth).toFixed(1)} m`, () => stage!.spotOfBed(pose));
@@ -163,7 +184,7 @@ function show(pose: Pose) {
 
 /** The closing words are on the far wall too. They stand still once the wall fills the screen. */
 function paintOnWall(wall: Box) {
-  const [words] = stages[CHAPTERS.length - 1]!.querySelectorAll<HTMLElement>('.words');
+  const [words] = stages[LAST]!.querySelectorAll<HTMLElement>('.words');
   const end = wallOf(poseAt(2 * CHAPTERS.length, NORMAL, page.layout)), grown = wall.width / end.width;
   const left = words.offsetLeft, up = words.offsetTop;
   words.style.transform = `translate(${wall.x + (left - end.x) * grown - left}px, ${wall.y + (up - end.y) * grown - up}px) scale(${grown})`;

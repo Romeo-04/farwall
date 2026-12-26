@@ -36,7 +36,8 @@ variables from the page, so a colour is written once.
   line of the headline is drawn wider than the rest, as the photo is. Six sizes. Three weights.
 - **Space.** Steps of 4 px. More space above a heading than below it.
 - **Shape.** Prints have square corners, as paper has. Things you press have 6 px corners.
-- **Depth.** Only prints and tools cast shadows, soft and downward. Panels do not.
+- **Depth.** Things that lie on something cast a shadow, soft and downward: the prints, the tools, and
+  the sheet of results that slides over the lens. Panels do not.
 
 ## Motion
 
@@ -44,6 +45,8 @@ variables from the page, so a colour is written once.
   turns from 0.5x to 1x and the wall comes in.
 - Position and lens follow the finger with a short lag of about 90 ms. Everything else is a direct
   function of the scroll, so scrolling back undoes it.
+- In the results nothing moves by itself. Pick a photo in the chart and the lens beside it turns to that
+  photo's reading.
 - With reduced motion there is no lag and no opening move. Each chapter shows its key moments as still
   views.
 

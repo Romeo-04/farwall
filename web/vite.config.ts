@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { ofModel, resultsHtml } from './src/landing/results.ts';
 
 const here = (path: string) => resolve(import.meta.dirname, path);
+const read = (path: string) => JSON.parse(readFileSync(here(path), 'utf8'));
+const readOfModel = (path: string) => ofModel(read(path), read('../contract/model.json').sha256, path);
 
 /** Writes the privacy promise into the built pages, where the browser enforces it: no address but our own, no script but ours. */
 const onlyOurOwn: Plugin = {
@@ -21,6 +24,15 @@ const onlyOurOwn: Plugin = {
   },
 };
 
+/** Every number the scripts wrote stands in the page itself, so it is there without any script. `FARWALL_RESULTS` tries other results. */
+const written: Plugin = {
+  name: 'written-numbers',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => html.replace('<!-- results -->', () => resultsHtml(readOfModel(process.env.FARWALL_RESULTS ?? '../ml/results/page.json'))),
+  },
+};
+
 export default defineConfig({
   // Relative addresses, so the built site also works from a subfolder.
   base: './',
@@ -29,7 +41,7 @@ export default defineConfig({
     rollupOptions: { input: { home: here('index.html'), check: here('check/index.html') } },
   },
   worker: { format: 'es' },
-  plugins: [onlyOurOwn],
+  plugins: [written, onlyOurOwn],
   // How much there is to load, for the progress shown on the page.
   define: { RUNTIME_BYTES: statSync(here('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm')).size },
   server: { fs: { allow: ['..'] } }, // The model, its description and the shared examples live in ../contract.

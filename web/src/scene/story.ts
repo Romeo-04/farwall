@@ -51,7 +51,14 @@ export interface Reading { lens: number; low: number; high: number }
 
 /** What the page's own layout decides, one per chapter, in screen pixels. */
 export interface Boxes { print?: Box; set?: Box; barrel?: Box }
-export interface Layout { width: number; height: number; chapters: Boxes[]; reading: Reading }
+export interface Layout {
+  width: number;
+  height: number;
+  chapters: Boxes[];
+  reading: Reading;
+  /** The test photo that is picked in the results. The lens shows it there. */
+  dial?: Reading;
+}
 
 /** The baked room, in metres, and the height of the phone's eye. */
 export const ROOM = { width: 2.9, depth: 3.4, height: 2.5 };
@@ -168,11 +175,13 @@ export function poseOf(chapter: Chapter, t: number, lens: number, layout: Layout
         lens: NORMAL, ring: mixRatio(LONGEST, reading.lens, found), looks: LOOKS * clamp((t - 0.27) / 0.29), told: clamp((t - 0.62) / 0.33),
         range: [mixRatio(LONGEST, mixRatio(reading.lens, reading.low, sure), found), mixRatio(LONGEST, mixRatio(reading.lens, reading.high, sure), found)] };
     }
-    case 'proof':
-      return { ...base, ...read, print: { ...print, y: -print.height * 1.4 }, studio: 0 };
-    case 'close': { // The whole room folds toward us until the far wall is as wide as the screen.
+    case 'proof': { // The results scroll through. The photo waits above the screen, and the lens shows the picked reading.
+      const { lens: mm, low, high } = layout.dial ?? layout.reading;
+      return { ...base, ...read, ring: mm, range: [low, high], print: { ...print, y: -print.height * 1.4 }, studio: 0 };
+    }
+    case 'close': { // The whole room folds toward us until the far wall is wider than the screen. Its dark corners stay outside.
       const shape = screen.width / screen.height, { tanX } = viewFromLens(NORMAL_LENS_MM, shape);
-      const near = Math.min(0.62, (0.94 * ROOM.width) / (2 * tanX * ROOM.depth));
+      const near = Math.min(0.62, (0.85 * ROOM.width) / (2 * tanX * ROOM.depth));
       return { ...base, ...read, ...at(NORMAL_LENS_MM), print: screen, shape, border: 0, studio: 0, opened: 0, shot: SHOTS.behind,
         depth: mixRatio(1, near, during(t, 0, 0.7)) };
     }
@@ -188,11 +197,24 @@ export function poseAt(time: number, lens: number, layout: Layout): Pose {
   const now = poseOf(CHAPTERS[step], clamp(left), lens, layout);
   if (left <= 1 || step === CHAPTERS.length - 1) return now;
   const next = poseOf(CHAPTERS[step + 1], 0, lens, layout);
+  if (CHAPTERS[step] === 'proof') return { ...next, barrel: now.barrel, ring: now.ring, range: now.range, print: risen(next.print, left - 1, layout) };
   const pose = blend(now, next, ease(left - 1));
+  if (CHAPTERS[step + 1] === 'proof') Object.assign(pose, changedLens(now, next, left - 1, layout));
   // The set must be there before the photo has shrunk enough to show it.
   if (now.studio < next.studio) pose.studio = during(left - 1, 0, 0.25);
   if (now.studio > next.studio) pose.studio = 1 - during(left - 1, 0, 0.5);
   return pose;
+}
+
+/** The results scroll in from below. The lens beside the photo sinks first, and another one comes up with the page. */
+function changedLens(now: Pose, next: Pose, moved: number, { height }: Layout): Partial<Pose> {
+  const { barrel, ring, range } = moved < 0.25 ? now : next;
+  return { ring, range, barrel: moved < 0.25 ? { ...barrel, y: mix(barrel.y, height * 1.1, ease(moved * 4)) } : barrel };
+}
+
+/** The last photo comes up right behind the end of the results. Its top edge stays hidden under them, so a fast scroll shows no gap. */
+function risen(print: Box, moved: number, { height }: Layout): Box {
+  return { ...print, y: Math.max(0, height * (1 - moved) - 120 * clamp(moved * 10)) };
 }
 
 /** Scroll position to story time. `tops` holds where each chapter starts, `ends` where it stops standing still. */

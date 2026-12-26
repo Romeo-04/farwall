@@ -87,6 +87,95 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .end p + p { margin-top: var(--s3); }
 .end ::selection { background: var(--marigold); color: var(--ink); }
 
+/* The results: the dots, and a sheet with the table that slides over the lens below them. */
+.test { display: grid; grid-template-areas: 'words' 'chart' 'picked'; grid-template-columns: minmax(0, 1fr); gap: var(--s6) var(--s12); padding: var(--s16) var(--edge); }
+.test .words { grid-area: words; }
+.test .chart { grid-area: chart; width: min(100%, max(18rem, 100svh - 8rem)); }
+.picked-words { grid-area: picked; max-width: 24rem; }
+.said { font-size: var(--text-lead); line-height: 1.38; font-variant-numeric: tabular-nums; }
+.said b { font-weight: var(--weight-strong); }
+.said :is(b, span) { white-space: nowrap; }
+.picked-words .note { margin-top: var(--s2); }
+.test .dial { display: none; }
+
+.chart { container-type: inline-size; padding: 2.35rem 4px 3.53rem 2.12rem; }
+.plot { position: relative; aspect-ratio: 1; cursor: crosshair; touch-action: pan-y; }
+.plot > svg { position: absolute; overflow: visible; max-width: none; }
+.plot .band, .plot .field { inset: 0; width: 100%; height: 100%; }
+.band { fill: var(--sheet); }
+.ruler { fill: none; stroke: var(--ink-soft); stroke-width: 1; }
+.ruler path { vector-effect: non-scaling-stroke; }
+.ruler .long { stroke: var(--ink); stroke-width: 1.5; }
+.ruler-x { inset: 100% auto auto 0; width: 100%; height: 7px; }
+.ruler-y { inset: 0 100% auto auto; width: 7px; height: 100%; }
+/* Larger text makes the labels larger only as far as the chart has room for them. */
+.field { font-size: min(var(--text-note), max(13.8px, 6.2cqi)); font-variant-numeric: tabular-nums; }
+.field text { fill: var(--ink); }
+.field .axis { fill: var(--ink-soft); font-size: min(1em, 9.7cqi); }
+.field .middle { text-anchor: middle; }
+.field .end { text-anchor: end; }
+.exact { stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.field circle { fill: var(--plum); stroke: var(--sheet); stroke-width: 1.5; }
+.picked { pointer-events: none; stroke: var(--ink); }
+.picked .drop { stroke: var(--ink-soft); stroke-width: 1; }
+.picked .span { stroke-width: 2.5; }
+.picked .tip { overflow: visible; stroke-width: 2.5; }
+.field .picked circle { fill: var(--marigold); stroke: var(--ink); stroke-width: 2.5; }
+.plot input { position: absolute; inset: auto 0 0; width: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.plot:has(:focus-visible) { outline: 3px solid var(--plum); outline-offset: 6px; border-radius: 2px; }
+
+.sheet { position: relative; padding: var(--s16) var(--edge); background: var(--sheet); }
+.against { display: grid; gap: var(--s8) var(--s12); }
+.versus { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.versus th, .versus td { padding: var(--s3) var(--s2) var(--s3) 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: var(--weight); }
+.versus thead th { width: 16%; padding-top: 0; font-size: var(--text-small); font-weight: var(--weight-strong); }
+.versus thead th:first-child { width: auto; }
+.versus thead th:last-child { padding-right: 0; white-space: nowrap; }
+.versus tbody th { max-width: 21rem; padding-right: var(--s6); }
+.versus .best { font-weight: var(--weight-strong); }
+.versus small { display: block; margin-top: 2px; color: var(--ink-soft); font-size: var(--text-note); font-weight: var(--weight); }
+.honest { display: grid; gap: var(--s6) var(--s12); margin-top: var(--s12); }
+.honest > div { max-width: 27rem; }
+.honest h3 { margin-bottom: var(--s1); }
+.honest p { font-size: var(--text-small); line-height: 1.5; }
+.all { margin-top: var(--s8); }
+.all summary { width: fit-content; padding: var(--s2) 0; font-weight: var(--weight-strong); cursor: pointer; }
+.all .scroll { max-width: 34rem; max-height: 22rem; margin-top: var(--s2); overflow: auto; border-block: 1px solid var(--line); }
+.all table { width: 100%; border-collapse: collapse; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.all th { position: sticky; top: 0; background: var(--sheet); font-weight: var(--weight-strong); }
+.all :is(th, td) { padding: var(--s1) var(--s4) var(--s1) 0; text-align: left; }
+@media (width >= 56.25em) {
+  .test { grid-template: 'words chart' auto 'picked chart' 1fr / minmax(280px, 26rem) minmax(0, 1fr); }
+  .test .chart { width: min(100%, 40rem, 100svh - 8rem); justify-self: center; }
+  .honest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (width >= 75em) {
+  .against { grid-template-columns: 26rem minmax(0, 1fr); }
+  .honest { grid-template-columns: 26rem repeat(2, minmax(0, 1fr)); }
+}
+/* A phone has no room for five columns: each row becomes a list with one tool on a line. */
+@media (width <= 47.5em) {
+  .versus thead { display: none; }
+  .versus tbody, .versus tr { display: grid; }
+  .versus tr { gap: 2px; padding: var(--s4) 0; border-bottom: 1px solid var(--line); }
+  .versus th, .versus td { padding: 0; border: 0; }
+  .versus tbody th { max-width: none; margin-bottom: var(--s2); padding: 0; font-weight: var(--weight-strong); }
+  .versus td { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr) minmax(0, 1fr); align-items: baseline; }
+  .versus td::before { content: attr(data-tool); font-size: var(--text-small); font-weight: var(--weight); }
+  .versus td small { margin: 0; }
+}
+@media (width <= 21.875em) {
+  .versus td { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1fr); font-size: var(--text-small); font-stretch: 80%; }
+}
+@media (width <= 19em) {
+  .versus td { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); }
+  .versus td::before { grid-column: 1 / -1; }
+  .answers > div { flex-wrap: wrap; column-gap: var(--s4); row-gap: 0; }
+}
+/* A small chart keeps the numbers that have room. The two phone cameras stay to the end. */
+@container (width <= 17rem) { .field :is(.exactly, .at-10, .at-16) { display: none; } }
+@container (width <= 12.4rem) { .field :is(.at-20, .at-35, .at-70) { display: none; } }
+
 /* ---------------------------------------------------------------- with 3D: one stage behind the scroll */
 
 .live #scene { display: block; position: fixed; inset: 0; z-index: 0; width: 100%; height: 100lvh; opacity: 0; }
@@ -110,7 +199,7 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .live #pull { height: 205svh; }
 .live #read { height: 245svh; }
 .live #close { height: 190svh; }
-.live .flow { height: auto; min-height: 100svh; }
+.live .flow { z-index: 2; height: auto; min-height: 100svh; }
 
 .live .stage { position: fixed; inset: 0 0 auto; z-index: 1; height: 100svh; padding: 0; pointer-events: none; }
 .live .stage.here .words, .live .stage.here .start, .live .stage.here .lens { pointer-events: auto; }
@@ -179,6 +268,18 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .live .slot-frame { display: grid; place-content: center; }
 .live .slot-frame .photo { width: min(80cqw, 150cqh); aspect-ratio: 1.6; }
 .live .slot-dial [data-box] { width: min(80cqw, 144cqh); height: 100cqh; margin-inline: auto; }
+
+/* The lens scrolls with the page, and the sheet covers its lower part. */
+.live .test { grid-template: 'words' auto 'chart' auto 'picked' auto 'dial' clamp(120px, 24svh, 230px) / minmax(0, 1fr); gap: var(--s3); min-height: 100svh; padding: 76px var(--edge) 0; }
+.live .test .chart { width: min(100%, max(300px, 100svh - 120px)); }
+@media (width >= 56.25em) {
+  .live .test { grid-template: 'words chart' auto 'picked chart' minmax(0, 1fr) 'dial chart' clamp(110px, 25svh, 230px) / minmax(280px, 26rem) minmax(0, 1fr); gap: var(--s6) var(--s12); padding-top: 116px; }
+  .live .test .chart { width: min(100%, 100svh - 194px); }
+}
+.live .test .words, .live .sheet .words { opacity: 1; translate: none; }
+.live .test .dial { display: block; grid-area: dial; container-type: size; }
+.live .dial [data-box] { width: min(78cqw, 144cqh); height: 100cqh; margin-inline: auto; }
+.live .sheet { box-shadow: 0 -10px 40px -6px rgb(42 24 54 / 0.34); }
 
 .live .stage-close .photo { height: 100svh; }
 /* These words are on the far wall and grow with it: see `paintOnWall`. */

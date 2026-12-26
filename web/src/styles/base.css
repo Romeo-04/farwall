@@ -34,6 +34,10 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--plum); outline-offset: 3px; border-radius: 2px; }
 .note { font-size: var(--text-small); line-height: 1.45; color: var(--ink-soft); }
 .number { font-variant-numeric: tabular-nums; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Words that are only true with a mouse and a keyboard, or only with a finger. */
+.by-finger { display: none; }
+@media (hover: none) { .by-mouse { display: none; } .by-finger { display: inline; } }
 
 .skip {
   position: fixed;

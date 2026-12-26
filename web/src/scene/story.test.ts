@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { viewFromLens } from '../lib/geometry.ts';
-import { CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, timeAt, wallOf } from './story.ts';
+import { type Box, CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, timeAt, wallOf } from './story.ts';
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const layout: Layout = {
@@ -10,12 +10,19 @@ const layout: Layout = {
 };
 
 describe('the story', () => {
+  /** How far into the screen a box reaches from above or below. Not above zero: out of sight. */
+  const into = ({ y, height }: Box) => Math.min(y + height, layout.height - y);
+  /** How far a box moved. Out of sight it may go anywhere, but it must come back in over an edge. */
+  const moved = (before: Box, now: Box) => {
+    if (into(before) <= 0 || into(now) <= 0) return Math.max(into(before), into(now), 0);
+    return Math.max(...(['x', 'y', 'width', 'height'] as const).map((k) => Math.abs(now[k] - before[k])));
+  };
+
   it('has no jumps: a small scroll never moves anything far', () => {
     let before = poseAt(0, 26, layout);
     for (let time = 0.01; time < 2 * CHAPTERS.length - 1; time += 0.01) {
       const now = poseAt(time, 26, layout);
-      const far = Math.max(...(['x', 'y', 'width', 'height'] as const).map((k) => Math.abs(now.print[k] - before.print[k])));
-      expect(far, `photo at ${time.toFixed(2)}`).toBeLessThan(75);
+      expect(moved(before.print, now.print), `photo at ${time.toFixed(2)}`).toBeLessThan(75);
       expect(Math.abs(Math.log(now.lens / before.lens)), `lens at ${time.toFixed(2)}`).toBeLessThan(0.08);
       expect(Math.abs(Math.log(now.depth / before.depth)), `depth at ${time.toFixed(2)}`).toBeLessThan(0.1);
       before = now;
@@ -69,6 +76,24 @@ describe('the story', () => {
     for (const seen of [wall, wide]) expect(seen.y + seen.height * (1 - EYE / ROOM.height)).toBeCloseTo(330);
     // A room half as deep looks twice as near.
     expect(wallOf({ ...pose, depth: 0.5 }).width / wall.width).toBeCloseTo(2);
+  });
+
+  it('brings the last photo up right behind the results, without a gap', () => {
+    const out = 2 * CHAPTERS.indexOf('proof') + 1;
+    for (let part = 0; part <= 1; part += 0.05) {
+      const { print, shape, border } = poseAt(out + part, 26, layout), end = layout.height * (1 - part); // Where the results end on the screen.
+      if (part > 0) expect(print.y).toBeLessThanOrEqual(end);
+      if (part > 0) expect(end - print.y).toBeLessThan(121);
+      if (part > 0) expect([shape, border]).toEqual([1400 / 900, 0]);
+    }
+    expect(poseAt(out + 1, 26, layout).print).toEqual(box(0, 0, 1400, 900));
+  });
+
+  it('shows the picked test photo on the lens of the results', () => {
+    const picked = { ...layout, dial: { lens: 15, low: 13, high: 18 } }, proof = 2 * CHAPTERS.indexOf('proof');
+    expect(poseAt(proof + 0.5, 26, picked)).toMatchObject({ ring: 15, range: [13, 18] });
+    expect(poseAt(proof - 0.9, 26, picked).ring).toBeCloseTo(24); // The lens beside the photo keeps its answer while it sinks.
+    expect(poseAt(proof - 0.76, 26, picked).barrel.y).toBeGreaterThan(900);
   });
 
   it('lets the visitor hold the lens in the first chapter only', () => {
