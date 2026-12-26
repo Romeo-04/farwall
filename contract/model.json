@@ -1,7 +1,7 @@
 {
  "file": "farwall.onnx",
  "bytes": 5043468,
- "sha256": "acf62e49e50e0fa9887a56d5b568c1e9a9550e8a18f0926da2b9d766b7e1c360",
+ "sha256": "7de544dd1f55cd9f285e8a50abe2118f8bd0466daea218c63f9f1d8c58907e11",
  "frame": [
   288,
   224
@@ -17,25 +17,26 @@
  ],
  "lens_centre_mm": 24.0,
  "lean": {
-  "slope": 0.7761932647552572,
-  "shift": 0.04302401668097534
+  "slope": 0.728410418249933,
+  "shift": 0.043638601303356846
  },
  "range": {
   "share": 0.8,
-  "lens": 1.7116999663449748,
-  "shape": 1.6979437171993632
+  "lens": 2.002566703955527,
+  "shape": 1.8715791744044088
  },
  "verdict": {
   "false_alarms": 0.05,
-  "wider": 1.9960611896920433,
-  "narrower": -2.481006540739663
+  "wider": 2.039427337920468,
+  "narrower": -2.4254735071560227
  },
- "room_at_least": 0.6945990162217347,
+ "room_at_least": 0.6329487373659662,
  "made_from": {
-  "run": "06",
-  "step": 10800,
+  "run": "09",
+  "step": 19500,
   "backbone": "mobilenetv4_conv_small.e2400_r224_in1k",
   "width": 96,
-  "hidden": 192
+  "hidden": 192,
+  "taught_by": "vit_small_patch14_dinov2.lvd142m"
  }
 }
