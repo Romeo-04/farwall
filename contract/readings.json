@@ -1,0 +1,68 @@
+{
+ "model": "7de544dd1f55cd9f285e8a50abe2118f8bd0466daea218c63f9f1d8c58907e11",
+ "examples": {
+  "loft": {
+   "lens": [
+    14.6696,
+    12.5675,
+    17.1233
+   ],
+   "true_shape": [
+    1.4521,
+    1.2437,
+    1.6954
+   ],
+   "file_shape": 1.3333,
+   "stretch": [
+    0.9182,
+    0.7865,
+    1.0721
+   ],
+   "verdict": "natural",
+   "is_room": true,
+   "first_shape": 1.354
+  },
+  "table": {
+   "lens": [
+    31.8335,
+    26.2837,
+    38.5552
+   ],
+   "true_shape": [
+    0.7463,
+    0.6188,
+    0.9001
+   ],
+   "file_shape": 0.75,
+   "stretch": [
+    1.0049,
+    0.8332,
+    1.212
+   ],
+   "verdict": "natural",
+   "is_room": true,
+   "first_shape": 0.8824
+  },
+  "kitchen": {
+   "lens": [
+    31.0322,
+    24.2647,
+    39.6872
+   ],
+   "true_shape": [
+    1.2898,
+    1.0909,
+    1.5249
+   ],
+   "file_shape": 1.6,
+   "stretch": [
+    1.2405,
+    1.0492,
+    1.4667
+   ],
+   "verdict": "wider",
+   "is_room": true,
+   "first_shape": 1.2581
+  }
+ }
+}
