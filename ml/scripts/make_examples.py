@@ -72,7 +72,7 @@ def main():
             room=about["name"], author=", ".join(about["authors"]), licence="CC0",
             source=f"https://polyhaven.com/a/{pick['room']}"))
         print(pick["id"], f"{width}x{height}", f"{(args.out / (pick['id'] + '.webp')).stat().st_size / 1000:.0f} kB")
-    args.list.write_text(json.dumps(told, indent=2) + "\n", "utf8")
+    args.list.write_text(json.dumps(told, indent=2) + "\n", "utf8", newline="\n")
 
 
 if __name__ == "__main__":
