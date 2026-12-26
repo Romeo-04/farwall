@@ -5,9 +5,6 @@ import { fitPage, pageCamera } from './flat.ts';
 import type { Look } from './metal.ts';
 import { type Hands, Tools } from './tools.ts';
 
-/** A visitor's photo can come from any lens, so this ring goes further than the one on the landing page. */
-const ENGRAVED = [10, 13, 16, 20, 26, 35, 50, 70];
-
 export class Bench {
   private readonly renderer: WebGLRenderer;
   private readonly tools: Tools;
@@ -17,7 +14,7 @@ export class Bench {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.renderer.autoClear = false;
     this.renderer.setClearColor('#000000', 0);
-    this.tools = new Tools(this.renderer, look, ENGRAVED);
+    this.tools = new Tools(this.renderer, look);
   }
 
   static async open(canvas: HTMLCanvasElement, look: Look): Promise<Bench> {

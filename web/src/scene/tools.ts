@@ -2,7 +2,7 @@
 import { type OrthographicCamera, Scene, type WebGLRenderer } from 'three';
 import { Caliper, type Rule } from './caliper.ts';
 import { Shade, grow } from './flat.ts';
-import { type Engraved, LensBarrel } from './lens.ts';
+import { LensBarrel } from './lens.ts';
 import { type Look, lamp, metals, reflections } from './metal.ts';
 import type { Pose } from './story.ts';
 
@@ -17,9 +17,9 @@ export class Tools {
   private readonly barrelShade = new Shade('#1B1024', 0.44);
   private readonly caliperShade = new Shade('#1B1024', 0.4);
 
-  constructor(private readonly renderer: WebGLRenderer, look: Look, lenses?: Engraved) {
+  constructor(private readonly renderer: WebGLRenderer, look: Look) {
     const made = metals(look, reflections(renderer, look));
-    this.barrel = new LensBarrel(made, look, lenses);
+    this.barrel = new LensBarrel(made, look);
     this.caliper = new Caliper(made, look);
     this.shades.add(this.barrelShade.mesh, this.caliperShade.mesh);
     this.things.add(this.barrel.group, this.caliper.group, this.lamp);
