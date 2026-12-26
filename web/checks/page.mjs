@@ -5,7 +5,7 @@
  *
  * P1 a photo is read with the host gone, and nothing is asked for   P2 every bad file gets a clear answer
  * P3 keyboard, touch and reduced motion work                        P4 the words are there without 3D, without scripts and in large text
- * M6 the browser reads the example photos as Python does
+ * M6 the browser reads the example photos as Python does                 And every link leads somewhere.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -297,6 +297,24 @@ try {
       await page.click('.top [data-choose]');
       await pause(300);
       must(page.choosing, 'The window for choosing a file did not open.');
+    });
+  });
+
+  await visit(browser, '', {}, async (page, host) => {
+    await check('every link on both pages leads somewhere', async () => {
+      const links = new Set();
+      for (const path of ['', 'check/']) {
+        await page.goto(host.at + path);
+        await page.until("document.readyState === 'complete' && document.querySelector('a[href]') !== null");
+        const dead = await page.run(`Promise.all([...document.querySelectorAll('a[href]')].map(async ({ href }) => {
+          const [address, part] = href.split('#'), here = address === location.href.split('#')[0];
+          const found = here ? !part || document.getElementById(part) : (await fetch(address)).ok;
+          return [href, Boolean(found)];
+        })).then((all) => { window.links = all.map(([href]) => href); return all.filter(([, found]) => !found).map(([href]) => href); })`);
+        must(dead.length === 0, `Nothing at ${dead.join(', ')}`);
+        for (const link of await page.run('window.links')) links.add(link);
+      }
+      return `${links.size} links`;
     });
   });
 
