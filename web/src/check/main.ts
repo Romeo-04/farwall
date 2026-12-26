@@ -7,6 +7,7 @@ import { PLACES, type Part, WHOLE } from '../lib/look.ts';
 import { PhotoFault } from '../lib/photo.ts';
 import { type Opened, startReader } from '../lib/reader.ts';
 import { type Words, faultWords, opening, readingOf, stretchWords } from '../lib/reading.ts';
+import { passClicksOn } from '../ui/through.ts';
 import { Easel } from './easel.ts';
 import list from './examples.json';
 import { openDoors } from './intake.ts';
@@ -176,6 +177,8 @@ async function go(change: () => void, from?: HTMLElement, into?: HTMLElement) {
   void move.finished.finally(() => name(into, ''));
   await move.updateCallbackDone;
 }
+
+passClicksOn();
 
 let slow = 0;
 /** Opening a large photo takes a moment. The buttons say so, but do not blink for a quick one. */

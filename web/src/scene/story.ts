@@ -209,6 +209,20 @@ export function poseAt(time: number, lens: number, layout: Layout): Pose {
   return pose;
 }
 
+/** The upper part of the far wall that no furniture hides, as a share of its height. scene/finish.py cuts the checker's wall there. */
+const FREE = 0.54;
+
+/** On to the checker: from anywhere in the story we move up to the far wall, until it lies just as the checker shows it (`.wall` in check.css). */
+export function toTheWall(now: Pose, moved: number, layout: Layout): Pose {
+  const { width, height } = layout, shape = ROOM.width / (ROOM.height * FREE), across = Math.max(width, height * shape), scale = across / ROOM.width;
+  // The photo that puts the wall there. It reaches far past the screen.
+  const { tanX, tanY } = viewFromLens(NORMAL, PHONE_SHAPE), size = { width: 2 * tanX * ROOM.depth * scale, height: 2 * tanY * ROOM.depth * scale };
+  const middle = { x: width - across / 2, y: (height - across / shape) / 2 + (ROOM.height - EYE) * scale };
+  const there: Pose = { ...poseOf('close', 1, NORMAL, layout), depth: 1, shape: PHONE_SHAPE, print: { x: middle.x - size.width / 2, y: middle.y - size.height / 2, ...size } };
+  // The model's looks belong to the photo that is left behind. If its back shows, it turns to the wall again.
+  return { ...blend(now, there, moved), studio: now.studio * (1 - during(moved, 0, 0.5)), turned: now.turned * (1 - during(moved, 0, 0.6)), looks: now.looks, told: now.told, outline: 0 };
+}
+
 /** The caliper lets go of the photo, and then it turns over like a card. */
 function turnedOver({ outline }: Pose, moved: number): Partial<Pose> {
   return { caliper: 1 - during(moved, 0, 0.36), outline: outline * (1 - during(moved, 0, 0.25)), turned: during(moved, 0.3, 0.9) };

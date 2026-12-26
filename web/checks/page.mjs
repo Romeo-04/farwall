@@ -16,6 +16,7 @@ const site = resolve(import.meta.dirname, '../dist'), photo = resolve(site, 'exa
 const READY = "/^Ready\\. You/.test(document.querySelector('[data-loading]').textContent)";
 const state = (is) => `document.querySelector('#main').dataset.state === '${is}'`;
 const words = (what) => `document.querySelector('${what}').textContent`;
+const is = (name) => `document.documentElement.classList.contains('${name}')`;
 const LENS = "document.querySelector('.numbers dd').firstChild.textContent";
 /** Every line of numbers on the page: its name, its value, and its range. */
 const NUMBERS = "Object.fromEntries([...document.querySelectorAll('.numbers dt')].map((name) => [name.textContent, [...name.nextElementSibling.childNodes].flatMap((part) => (part.textContent.match(/[\\d.]+/g) ?? []).map(Number))]))";
@@ -232,6 +233,54 @@ try {
       await page.until(answered(''));
       const moving = await page.run("document.getAnimations().filter((one) => one.playState === 'running' && one.effect.getComputedTiming().duration > 10).length");
       must(moving === 0, `${moving} animations run`);
+    });
+  });
+
+  for (const calm of [false, true]) {
+    await visit(browser, '', { calm }, async (page, _, go) => {
+      await check(`P3 from the landing page to the checker and back${calm ? ', with reduced motion' : ''}`, async () => {
+        await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('pagereveal', ({ viewTransition }) => {
+          window.blend = viewTransition ? 'offered' : 'none';
+          viewTransition?.ready.then(() => { window.blend = 'done'; }, (reason) => { window.blend = String(reason); });
+        });` });
+        await go();
+        await page.until(is('drawn'));
+        await page.run("document.querySelector('.start .button').click()");
+        const blend = await page.until("location.pathname.endsWith('/check/') && window.blend !== 'offered' && window.blend", 20);
+        must(blend === (calm ? 'none' : 'done'), `The pages should ${calm ? 'change at once' : 'blend'}: ${blend}`);
+        await page.until(READY);
+        await page.run('history.back()');
+        await page.until(`!location.pathname.endsWith('/check/') && ${is('drawn')} && !${is('flying')}`, 20);
+        await page.until("[...document.querySelectorAll('.stage-wall > *')].every((part) => getComputedStyle(part).opacity > 0.9)", 5); // The words are back.
+        must(page.faults.length === 0, page.faults.join('\n      '));
+        return await page.run("performance.getEntriesByType('navigation')[0].type") === 'navigate' ? 'the browser had kept the page' : 'the page loaded again';
+      });
+    });
+  }
+
+  await visit(browser, '', {}, async (page, _, go) => {
+    await check('P3 a way to the checker that is stopped halfway leads back', async () => {
+      await go();
+      await page.until(is('drawn'));
+      await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/check/' }] }); // The checker never comes.
+      await page.run("document.querySelector('.start .button').click()");
+      await pause(1000);
+      await page.send('Page.stopLoading');
+      await page.until(`${is('drawn')} && !${is('flying')}`, 10);
+    });
+  });
+
+  await visit(browser, 'check/', {}, async (page, _, go) => {
+    await check('P3 a click while the photo is being hung is not lost', async () => {
+      await page.send('Page.setInterceptFileChooserDialog', { enabled: true });
+      await go();
+      await page.until(READY);
+      await page.run("document.querySelector('[data-example]').click()");
+      await page.until(state('reading'));
+      must(await page.run('document.activeViewTransition !== null'), 'Nothing was moving.');
+      await page.click('.top [data-choose]');
+      await pause(300);
+      must(page.choosing, 'The window for choosing a file did not open.');
     });
   });
 

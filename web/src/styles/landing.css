@@ -285,6 +285,17 @@ html:not(.live) .stage-close h2 { font-size: min(2.6rem + 1.6vw, 9svh); margin-b
 .live .dial [data-box] { width: min(78cqw, 144cqh); height: 100cqh; margin-inline: auto; }
 .live .sheet { box-shadow: 0 -10px 40px -6px rgb(42 24 54 / 0.34); }
 
+/* Back from the checker: its parts fade out over this page, which is solid from the start. */
+:root:active-view-transition-type(arriving)::view-transition-new(root) { animation: none; }
+/* On the way to the checker only the menu and the room are left, and the far wall comes forward. */
+.flying :is(.stage > *, .sign, .tags, .marks, .flow > *, .end), .flying .top::before { transition: opacity 240ms; }
+.away :is(.stage > *, .sign, .tags, .marks, .flow > *, .end), .away .top::before { opacity: 0 !important; transition-duration: 120ms; }
+.flying .stage * { pointer-events: none !important; }
+/* Only a slow connection leaves time to read this. */
+.on-its-way { display: none; }
+.live .on-its-way { display: block; position: fixed; inset: auto var(--edge) var(--s8); z-index: 2; font-size: var(--text-lead); opacity: 0; pointer-events: none; }
+.live.away .on-its-way { opacity: 1; transition: opacity 240ms 1500ms; }
+
 .live .stage-close .photo { height: 100svh; }
 /* These words are on the far wall and grow with it: see `paintOnWall`. */
 .live .stage-close .words { max-width: min(46rem, 58vw); margin: clamp(96px, 17svh, 170px) 0 0 var(--edge); translate: none; transform-origin: 0 0; }

@@ -10,16 +10,17 @@ const here = (path: string) => resolve(import.meta.dirname, path);
 const read = (path: string) => JSON.parse(readFileSync(here(path), 'utf8'));
 const readOfModel = (path: string) => ofModel(read(path), read('../contract/model.json').sha256, path);
 
-/** Writes the privacy promise into the built pages, where the browser enforces it: no address but our own, no script but ours. */
+/** Writes the privacy promise into the built pages, where the browser enforces it: no address but our own, no script or style but ours. */
 const onlyOurOwn: Plugin = {
   name: 'only-our-own',
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
     handler(html) {
-      const written = [...html.matchAll(/<script>([^]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
-      const content = ["default-src 'none'", ["script-src 'self' 'wasm-unsafe-eval'", ...written].join(' '), "worker-src 'self'", "connect-src 'self'",
-        "img-src 'self' blob: data:", "style-src 'self'", "font-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
+      // What stands in the page itself is allowed by its exact text.
+      const inside = (tag: string) => [...html.matchAll(new RegExp(`<${tag}>([^]*?)</${tag}>`, 'g'))].map(([, text]) => ` 'sha256-${createHash('sha256').update(text).digest('base64')}'`).join('');
+      const content = ["default-src 'none'", `script-src 'self' 'wasm-unsafe-eval'${inside('script')}`, "worker-src 'self'", "connect-src 'self'",
+        "img-src 'self' blob: data:", `style-src 'self'${inside('style')}`, "font-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
       return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }];
     },
   },

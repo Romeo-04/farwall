@@ -226,7 +226,6 @@ blockquote { margin: 0 0 var(--s4); }
    the wall moves aside and the answer lies behind it */
 
 @media (prefers-reduced-motion: no-preference) {
-  .top { view-transition-name: top; }
   .wall { z-index: 1; view-transition-name: wall; }
   .print { view-transition-name: print; }
   .easel canvas { view-transition-name: tools; }
@@ -241,6 +240,9 @@ blockquote { margin: 0 0 var(--s4); }
 ::view-transition-old(sheet):only-child, ::view-transition-new(sheet):only-child { animation: none; }
 ::view-transition-new(print):only-child { animation: hang var(--slow) var(--out); }
 @keyframes hang { from { opacity: 0; translate: 0 -28px; } }
+/* In from another page: that page stays solid until this wall covers it, so nothing turns pale halfway. */
+:root:active-view-transition-type(arriving)::view-transition-old(root) { animation: none; }
+:root:active-view-transition-type(arriving)::view-transition-new(root) { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .waiting i, .told { animation: none; }

@@ -45,13 +45,20 @@ variables from the page, so a colour is written once.
   turns from 0.5x to 1x and the wall comes in.
 - Position and lens follow the finger with a short lag of about 90 ms. Everything else is a direct
   function of the scroll, so scrolling back undoes it.
+- The way to the checker is the one move that a click plays. From any chapter the camera goes up to the
+  far wall in about half a second and stops where the checker shows the same wall, so the drop area is
+  the wall the visitor has been looking at. The Back button plays it the other way.
 - Before the model reads, the photo turns over like a paper card, and on its back is a photo of a real kitchen. The model
   was made for real photos, so the page does not show it a drawn one. A print that only got narrower would look like the
   squeeze that comes next.
 - In the results nothing moves by itself. Pick a photo in the chart and the lens beside it turns to that
   photo's reading.
-- With reduced motion there is no lag and no opening move. Each chapter shows its key moments as still
-  views.
+- In the checker motion only shows a change of state: 160 ms for a press, about half a second when the
+  answer lays the photo on the wall.
+- A move never stands in the way. A click during a change of layout still counts, and a page that was stopped halfway
+  brings the camera back.
+- With reduced motion there is no lag, no opening move and no flight to the wall. Each chapter shows its
+  key moments as still views, and pages change with a plain cut.
 
 ## Layout
 

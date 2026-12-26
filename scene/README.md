@@ -36,6 +36,10 @@ For a colour change, edit `grade.py` and rerun `finish.py` alone. For a fast try
 The site shows this room in still pictures too: on the page without 3D, and when a link is shared. After a change here
 or in `web/src/scene/`, run `npm run stills` in `web/`. It draws them all again.
 
+`finish.py` also writes `wall.webp`, the far wall alone. It hangs behind the photo checker, and the way there from the
+landing page ends on the same wall in 3D. Both must have the proportions of the real one, 2.9 to 2.5
+(`WALL_SHAPE`), or the picture jumps between the two pages.
+
 ## Easy to get wrong
 
 - Blender counts y into the room and z up. The site counts y up and −z into the room.

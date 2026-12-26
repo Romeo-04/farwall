@@ -50,10 +50,11 @@ export async function openBrowser({ without3d = false } = {}) {
   async function openPage({ width = 1280, height = 900, touch = false, calm = false, scripts = true } = {}) {
     const { targetId } = await send(undefined, 'Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send(undefined, 'Target.attachToTarget', { targetId, flatten: true });
-    const page = { asked: [], faults: [], send: (method, params) => send(sessionId, method, params) };
+    const page = { asked: [], faults: [], choosing: false, send: (method, params) => send(sessionId, method, params) };
     // The page and its workers report here, each worker over a line of its own.
     const hear = (method, params) => {
       if (method === 'Network.requestWillBeSent') page.asked.push(params.request.url);
+      if (method === 'Page.fileChooserOpened') page.choosing = true;
       if (method === 'Runtime.exceptionThrown') page.faults.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
       if (method === 'Log.entryAdded' && params.entry.level === 'error') page.faults.push(`${params.entry.text} ${params.entry.url ?? ''}`);
       if (method === 'Target.attachedToTarget') {
@@ -89,6 +90,11 @@ export async function openBrowser({ without3d = false } = {}) {
       const press = { key, code, windowsVirtualKeyCode: number, ...(key === 'Enter' ? { text: '\r' } : {}) };
       await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...press });
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...press });
+    };
+    /** A click with the mouse on the middle of something. */
+    page.click = async (what) => {
+      const at = await page.run(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector('${what}').getBoundingClientRect())`);
+      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
     };
     page.choose = async (path) => { // What the browser does once a file was picked in its own window.
       const { result } = await page.send('Runtime.evaluate', { expression: "document.querySelector('[data-file]')" });

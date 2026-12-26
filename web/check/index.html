@@ -8,6 +8,10 @@
   <meta name="theme-color" content="#D98A14">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <link rel="preload" href="../set/wall.webp" as="image" type="image/webp">
+  <style>
+    /* From page to page the menu stays where it is and the rest blends. In a style sheet of its own this rule mostly comes too late. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; types: arriving; } }
+  </style>
   <script type="module" src="/src/check/main.ts"></script>
 </head>
 <body>

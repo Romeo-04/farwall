@@ -11,6 +11,10 @@
   <meta property="og:description" content="Read the lens behind a room photo, on your own device.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="./stills/share.jpg">
+  <style>
+    /* From page to page the menu stays where it is and the rest blends. In a style sheet of its own this rule mostly comes too late. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; types: arriving; } }
+  </style>
   <script>
     // Before the first paint: with 3D the page is a stage, without it a plain article with pictures.
     if ('WebGL2RenderingContext' in window && !/[?&]still/.test(location.search)) document.documentElement.classList.add('live');
@@ -21,6 +25,7 @@
   <a class="skip" href="#main">Skip to the page</a>
   <canvas id="scene" aria-hidden="true"></canvas>
   <svg class="marks" aria-hidden="true"></svg>
+  <p class="on-its-way" aria-hidden="true">Opening the photo check.</p>
   <div class="tags" aria-hidden="true"><span class="tag" data-tag="room"></span><span class="tag" data-tag="bed"></span><span class="tag" data-tag="pull"></span></div>
 
   <header class="top">

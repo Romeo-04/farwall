@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { viewFromLens } from '../lib/geometry.ts';
-import { type Box, CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, timeAt, wallOf } from './story.ts';
+import { type Box, CHAPTERS, EYE, FRAME_SHAPE, type Layout, LOOKS, PHONE_SHAPE, PULLED, ROOM, fit, modelOf, poseAt, poseOf, timeAt, toTheWall, wallOf } from './story.ts';
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const layout: Layout = {
@@ -87,6 +87,22 @@ describe('the story', () => {
     for (const seen of [wall, wide]) expect(seen.y + seen.height * (1 - EYE / ROOM.height)).toBeCloseTo(330);
     // A room half as deep looks twice as near.
     expect(wallOf({ ...pose, depth: 0.5 }).width / wall.width).toBeCloseTo(2);
+  });
+
+  it('goes to the far wall from every chapter, and stops where the checker shows it', () => {
+    for (const screen of [{ width: 1400, height: 900 }, { width: 390, height: 844 }, { width: 2400, height: 800 }]) {
+      const page = { ...layout, ...screen }, shape = 1600 / 745; // The checker's picture of the wall.
+      const across = Math.max(screen.width, screen.height * shape); // `cover`, and `100% 50%`.
+      for (const chapter of CHAPTERS) {
+        const now = poseOf(chapter, 0.5, 26, page), there = toTheWall(now, 1, page), { x, y, width, height } = wallOf(there);
+        expect(toTheWall(now, 0, page)).toEqual({ ...now, outline: 0 });
+        expect(there.turned).toBe(0); // The wall is on the front.
+        expect(width / across).toBeCloseTo(1, 2);
+        expect(x + width).toBeCloseTo(screen.width);
+        expect(y).toBeCloseTo((screen.height - across / shape) / 2, 0);
+        expect(height / width).toBeCloseTo(ROOM.height / ROOM.width);
+      }
+    }
   });
 
   it('brings the last photo up right behind the results, without a gap', () => {

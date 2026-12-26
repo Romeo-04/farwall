@@ -4,8 +4,9 @@ import { examples } from '../../../contract/readings.json';
 import { lensWords } from '../lib/words.ts';
 import { readLook } from '../scene/look.ts';
 import type { Stage } from '../scene/stage.ts';
-import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, type Reading, clamp, during, ease, mixRatio, poseAt, timeAt, wallOf } from '../scene/story.ts';
+import { type Box, CHAPTERS, NORMAL, PHONE_SHAPE, type Pose, ROOM, type Reading, clamp, during, ease, mixRatio, poseAt, timeAt, toTheWall, wallOf } from '../scene/story.ts';
 import { type Ring, ringOf } from '../ui/ring.ts';
+import { passClicksOn } from '../ui/through.ts';
 import { chartOn } from './chart.ts';
 import { marksOver } from './marks.ts';
 import { type Page, chapterOf, measure } from './page.ts';
@@ -30,7 +31,7 @@ let stage: Stage | undefined;
 let density = Math.min(devicePixelRatio, 2);
 /** What the visitor asks for, and what is on the screen a short moment later. */
 const asked = { time: 0, lens: NORMAL, dial: reading }, shown = { ...asked };
-let running = false, before = 0, touched = false;
+let running = false, flying = false, before = 0, touched = false;
 /** The chart works without the 3D too. */
 const chart = chartOn(chapterOf('proof'), (picked) => { asked.dial = picked; wake(); });
 
@@ -52,6 +53,9 @@ function start() {
   void document.fonts.ready.then(remeasure);
   calm.addEventListener('change', wake);
   document.addEventListener('focusin', bringIntoView);
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.button')) link.addEventListener('click', leave);
+  addEventListener('pageshow', ({ persisted }) => { if (persisted) comeBack(); });
+  window.navigation?.addEventListener('navigateerror', comeBack); // Loading was stopped: we are still here.
   fitSign();
   readScroll();
   Object.assign(shown, asked);
@@ -102,6 +106,37 @@ function openingMove(ring: Ring) {
   requestAnimationFrame(step);
 }
 
+/** To the checker. The far wall comes to us, and the checker starts in front of it. */
+function leave(this: HTMLAnchorElement, event: MouseEvent) {
+  if (!stage || calm.matches || flying || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  root.classList.add('flying', 'away');
+  fly((t) => t, () => location.assign(this.href));
+}
+
+/** Back from the checker, to a page that the browser had kept at the wall, or never away from it: the camera backs away to where it came from. */
+function comeBack() {
+  if (!flying) return;
+  root.classList.remove('away');
+  fly((t) => 1 - t, () => {
+    flying = false;
+    root.classList.remove('flying');
+    wake();
+  });
+}
+
+function fly(share: (t: number) => number, then: () => void) {
+  flying = touched = true; // The opening move is over, too.
+  const here = poseNow(), began = performance.now();
+  const step = (stamp: number) => {
+    const t = clamp((stamp - began) / 560);
+    show(toTheWall(here, share(1 - (1 - t) ** 3), page.layout));
+    if (t < 1 && stage) requestAnimationFrame(step);
+    else then();
+  };
+  requestAnimationFrame(step);
+}
+
 function readScroll() { asked.time = timeAt(scrollY, page.tops, page.ends); }
 
 function remeasure() {
@@ -115,7 +150,7 @@ function remeasure() {
 }
 
 function wake() {
-  if (running || !root.classList.contains('live')) return;
+  if (running || flying || !root.classList.contains('live')) return;
   running = true;
   before = performance.now();
   requestAnimationFrame(frame);
@@ -133,7 +168,7 @@ function frame(stamp: number) {
   const close = Math.abs(asked.time - shown.time) < 2e-4 && off < 2e-3;
   if (close) Object.assign(shown, asked);
   show(poseNow());
-  running = !close;
+  running = !close && !flying;
   if (running) requestAnimationFrame(frame);
 }
 
@@ -216,4 +251,5 @@ function bringIntoView(event: FocusEvent) {
   if (i >= 0 && !stages[i]!.classList.contains('here')) scrollTo({ top: page.tops[i], behavior: 'instant' });
 }
 
+passClicksOn();
 start();

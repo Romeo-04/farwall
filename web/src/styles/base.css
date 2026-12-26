@@ -118,6 +118,7 @@ a:hover { text-decoration-thickness: 2px; }
   .brand { gap: var(--s2); font-size: var(--text-body); }
   .top .button { padding-inline: var(--s3); }
 }
+.top { view-transition-name: top; } /* The menu stays where it is while the page around it blends into another one. */
 @media print {
   .top nav, canvas { display: none; }
 }
