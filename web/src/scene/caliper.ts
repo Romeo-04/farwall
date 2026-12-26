@@ -53,8 +53,8 @@ export class Caliper {
       part.removeFromParent();
     }
     const { steel } = this, start = from * trueWidth - 40, wide = Math.min(to * trueWidth + 40, end - 4) - start, tall = BEAM.high - BEAM.low - 4;
-    // On a small photo the marks move together: every other number goes, then the finest marks.
-    const every = trueWidth * 0.1 > numbers * 2.4 ? 10 : 20, finest = trueWidth * 0.01 > numbers * 0.2 ? 1 : 5;
+    // On a small photo the marks move together: some numbers go, then the finest marks.
+    const every = [10, 20, 50].find((step) => trueWidth * step / 100 > numbers * 2.4) ?? 100, finest = trueWidth * 0.01 > numbers * 0.2 ? 1 : 5;
     const scale = new MeshStandardMaterial().copy(steel);
     scale.metalness = 0.85;
     scale.map = engraving(wide, tall, 10, '#ffffff', (pen) => {
