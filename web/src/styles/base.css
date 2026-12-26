@@ -1,6 +1,10 @@
 @import '@fontsource-variable/science-gothic/wdth.css';
 @import './tokens.css';
 
+/* What people see until the page's font has arrived. It is set as wide and as tall, so that hardly anything moves then. */
+@font-face { font-family: 'Stand-in'; src: local('Arial'), local('Roboto'); font-weight: 100 500; size-adjust: 125.9%; ascent-override: 86.6%; descent-override: 31%; line-gap-override: 0%; }
+@font-face { font-family: 'Stand-in'; src: local('Arial Bold'), local('Roboto Bold'); font-weight: 501 900; size-adjust: 123.1%; ascent-override: 88.5%; descent-override: 31.7%; line-gap-override: 0%; }
+
 *, *::before, *::after { box-sizing: border-box; }
 html {
   background: var(--paper);

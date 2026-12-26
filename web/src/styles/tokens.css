@@ -24,7 +24,7 @@
   --s24: 96px;
   --edge: clamp(20px, 4.4vw, 72px);
 
-  --font: 'Science Gothic Variable', 'Science Gothic', system-ui, sans-serif;
+  --font: 'Science Gothic Variable', 'Stand-in', system-ui, sans-serif;
   --text-note: 0.8125rem;
   --text-small: 0.9375rem;
   --text-body: 1.0625rem;
