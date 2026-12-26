@@ -47,7 +47,7 @@ Checked before the design. Short searches, not a full literature review.
 | Question | Answer |
 |---|---|
 | Can software read the lens from one photo? | Yes. GeoCalib (2024) and LiteCalib (2026) do it well and are free. |
-| Do they notice a sideways stretch in a room photo? | LiteCalib did not. On 44 rooms made 20% wider it ranked them no better than a coin flip (0.46, where 0.50 is chance). |
+| Do they notice a sideways stretch in a room photo? | LiteCalib did not. In a first try with 44 rooms made 20% wider it was no better than a coin flip. `docs/evaluation.md` has the full test. |
 | Is there a consumer tool that checks lens tricks in listing photos? | None found. |
 | Is there a public test made of real room photos with known lenses? | None found. |
 | Is there a version small enough for a web page? | None found. LiteCalib small is 107 MB. |
@@ -101,7 +101,7 @@ The targets were set before training, all but M1b. `docs/evaluation.md` records 
 
 M1b was added on 2026-12-26, before the final test was run. Half of the test photos turned out to come from
 a phone's main camera, so a tool that says "26 mm" to everything has a typical miss of 8% and passes M1.
-Counted by kind of lens it misses by 31%.
+Counted by kind of lens it misses by a third.
 
 ## Risks
 
