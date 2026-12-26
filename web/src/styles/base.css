@@ -43,16 +43,7 @@ a:hover { text-decoration-thickness: 2px; }
 .by-finger { display: none; }
 @media (hover: none) { .by-mouse { display: none; } .by-finger { display: inline; } }
 
-.skip {
-  position: fixed;
-  inset: var(--s2) auto auto var(--s2);
-  z-index: 9;
-  padding: var(--s2) var(--s4);
-  background: var(--ink);
-  color: var(--sheet);
-  border-radius: var(--radius);
-  transform: translateY(-200%);
-}
+.skip { position: fixed; inset: var(--s2) auto auto var(--s2); z-index: 9; transform: translateY(-200%); }
 .skip:focus { transform: none; }
 
 .button {
