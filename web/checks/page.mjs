@@ -275,7 +275,12 @@ try {
       const chapter = `[...document.querySelectorAll('.chapter')].find((one) => one.getBoundingClientRect().bottom > innerHeight / 2)?.id`;
       await go();
       await page.until(is('drawn'));
-      await page.run("(({ offsetTop, offsetHeight }) => scrollTo({ top: offsetTop + (offsetHeight - innerHeight) / 2, behavior: 'instant' }))(document.querySelector('#read'))");
+      // The page hears of a scroll one frame later. A phone turned before that would be a turn from the top of the page.
+      await page.run(`new Promise((heard) => {
+        addEventListener('scroll', () => heard(), { once: true });
+        const { offsetTop, offsetHeight } = document.querySelector('#read');
+        scrollTo({ top: offsetTop + (offsetHeight - innerHeight) / 2, behavior: 'instant' });
+      })`);
       for (const [width, height] of [[844, 390], [390, 844], [195, 422]]) {
         await page.size(width, height);
         await pause(400);
