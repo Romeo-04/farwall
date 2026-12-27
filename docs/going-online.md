@@ -1,8 +1,9 @@
 # Going online
 
-Farwall is not online. This page is the list for the day somebody says yes. It has been tried on a small host
-that runs only during the page checks (`web/checks/host.mjs`) and behaves as described here. **It has not been tried on a real
-one.**
+The website is not online. Its code and the model have been public on
+[GitHub](https://github.com/Romeo-04/farwall) since 27 December 2026. This page is the list for the day somebody says
+yes to the website. It has been tried on a small host that runs only during the page checks (`web/checks/host.mjs`)
+and behaves as described here. **It has not been tried on a real one.**
 
 ## What gets copied
 
@@ -62,12 +63,13 @@ Open the address in a private window, then:
 - [ ] A shared link shows the picture.
 - [ ] Both pages on a real phone, one iPhone and one Android. Only Chrome on a computer has been tried so far.
 
-## Settle before it is public
+## Settle before the website is online
 
-- **Licences.** The code's licence is a proposal (`LICENSE`). The photos behind the model are listed in
-  `data-card.md`, many of them under licences that ask for credit or for sharing alike. None of them is on the site.
-  Whether a trained model counts as a copy of its photos is not settled law, and nobody with legal training
-  has looked at it.
+- **The licence of the model.** The code is under the MIT licence (`LICENSE`), which the owner confirmed on
+  27 December 2026. The photos behind the model are listed in `data-card.md`, many of them under licences that ask for
+  credit or for sharing alike. None of them is on the site. Whether a trained model counts as a copy of its photos is
+  not settled law, and nobody with legal training has looked at it. The model file is public in the repository already,
+  so this question is open now, not only when the website starts.
 - **The name.** Free on PyPI and npm when it was chosen. Nobody has searched the trademark registers.
 
 ## A new model later
