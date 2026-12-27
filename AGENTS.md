@@ -55,6 +55,21 @@ cd web && npm run check:page   # after a build: uses the site as a visitor does
 cd web && npm run stills       # after a change to the 3D room: draws the still pictures again
 ```
 
+## Work process
+
+The process is the owner's `agent-workflow` kit, which is kept outside this repository.
+
+- Build with `BUILD-WORKFLOW.md`, change screens with `DESIGN-WORKFLOW.md`, ship with `WORKFLOW.md`.
+- The repository is `Romeo-04/farwall` on GitHub, and it is public. The main branch is `main`.
+- One unit of work has one issue, one branch and one pull request. The pull request names its issue.
+- Each agent gets a brief and a worktree of its own. Check its report against its branch.
+- One logical change per commit, with its tests and docs, and the checks passing. Stage by path. Prefixes: `feat:`,
+  `fix:`, `perf:`, `test:`, `docs:`, `chore:`. No AI attribution in a commit or a pull request.
+- A change to a screen carries screenshots from `docs/screenshots/`, linked by full commit hash.
+- Run narrow checks while working. After the last edit, run the Python tests, `npm test`, `npm run build` and
+  `npm run check:page` once.
+- Push branches by name, never with `--all` or `--mirror`. Never force-push. Merge only what the owner has reviewed.
+
 ## Authority
 
 Follow `AUTHORITY.md`. For this project:
