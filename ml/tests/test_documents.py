@@ -10,7 +10,7 @@ import pytest
 from farwall import served
 
 ROOT = served.CONTRACT.parent
-OWNERS = {"AUTHORITY.md", "DESIGN-WORKFLOW.md"}  # The owner's rules for every project. They are not part of this one.
+OWNERS = {"AUTHORITY.md", "BUILD-WORKFLOW.md", "DESIGN-WORKFLOW.md", "WORKFLOW.md"}  # The owner's rules for every project. They are not part of this one.
 KNOWN = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"], cwd=ROOT,
                        capture_output=True, text=True).stdout.split()
 
